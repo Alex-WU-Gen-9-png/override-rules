@@ -1,11 +1,37 @@
 # Changelog
 
+## [4.0.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.1.2...src-v4.0.0) (2026-12-02)
+
+
+### Bug Fixes
+
+- 将 STUN 和 TURN 分流至 AI 策略 ([6e404cd](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/6e404cd1d85af056b8ac4247574bd660e651a7f8))
+- 补齐 DNS 分流和泄漏保护 ([c5534df](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c5534df768230589e8b8f6e88b541a7798106fec))
+
+
+### Documentation
+
+- 更新黑名单与双栈配置说明 ([3909ae7](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/3909ae7b24f6a1cbfaf8a80d8cefcd7287314fa6))
+
+
+### Features
+
+- 统一入站和控制面板的绑定参数 ([9beaa4a](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/9beaa4a07f59d88393251f49738c51b0870c18af))
+- 简化默认黑名单并启用双栈 ([65a75ac](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/65a75ac9a194a07aea0ef040bff6a9ad1fbf4bcc))
+- 补充浙大规则基础设施域名 ([5ec200f](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5ec200fc90a61a2f952d3e1602b314fa76f2c3af))
+- 添加自维护的 AI 补充分流规则 ([5c88198](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5c8819897b6665cd3bb95f34952fc5a972278b7e))
+- 增加动态 Clash Verge 复写与黑名单分流 ([e3324fc](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/e3324fcbc077b3cb1f8f0cbb6bfd5089563e51da))
 ## [3.1.2](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.1.1...src-v3.1.2) (2026-08-03)
 
 
 ### Bug Fixes
 
 - 移除 full 配置路由标记 ([9ced5bb](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/9ced5bb67e1d6e09338fc2e38a4af8cd01d59c91))
+
+
+### Chores
+
+- 发布版本 3.1.2 ([b008084](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/b0080844ac8e950047486a9d5357bb1fcb910041))
 ## [3.1.1](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.1.0...src-v3.1.1) (2026-07-19)
 
 
