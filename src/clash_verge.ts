@@ -1,9 +1,10 @@
 import { getIPv6TunExclusions } from "./ipv6_nodes";
 import { CLASH_VERGE_RULES } from "./clash_verge_rules";
 import { BUILTIN_DIRECT, BUILTIN_REJECT, GEOX_URL, PROXY_GROUPS } from "./constants";
-import { snifferConfig } from "./dns";
-import { buildRules } from "./rules";
-import { getBlacklistRuleProviders } from "./rule_providers";
+import { buildNameserverPolicy, publicDnsServers, snifferConfig } from "./dns";
+import { buildRules, DNS_PROTECTION_RULES } from "./rules";
+import { getReferencedRuleProviders } from "./rule_providers";
+import { TUN_DNS_HIJACK } from "./tun";
 import type { ClashConfig, DnsConfig, FeatureFlags, ProxyGroup, ProxyNode } from "./types";
 
 const PROXY_TEST_URL = "http://www.gstatic.com/generate_204";
@@ -90,17 +91,10 @@ function buildGroups(proxies: ProxyNode[], blacklist: boolean): ProxyGroup[] {
     );
     const expressNodes = matchingNodes(/^Balancer-B1-\d+$/).concat(usXNodes);
     const senseNodes = matchingNodes(/2SLAI/i);
+    const autoCandidates = autoNodes.length > 0 ? autoNodes : nodeNames;
 
     const groups: ProxyGroup[] = [
-        urlTestGroup(
-            "Auto",
-            blacklist && autoNodes.length === 0
-                ? nodeNames.length > 0
-                    ? nodeNames
-                    : [BUILTIN_REJECT]
-                : autoNodes,
-            180
-        ),
+        urlTestGroup("Auto", autoCandidates.length > 0 ? autoCandidates : [BUILTIN_REJECT], 180),
         urlTestGroup("Express", expressNodes, 300),
         urlTestGroup("US", usXNodes, 300),
         urlTestGroup("TW", twXNodes, 300),
@@ -225,19 +219,14 @@ function buildGroups(proxies: ProxyNode[], blacklist: boolean): ProxyGroup[] {
 const CLASH_VERGE_DNS: Omit<DnsConfig, "ipv6"> = {
     enable: true,
     "prefer-h3": false,
+    "respect-rules": true,
     "enhanced-mode": "fake-ip",
     "fake-ip-range": "198.18.0.1/16",
     "fake-ip-range6": "fd88:413:626:821::/64",
     listen: "0.0.0.0:23453",
-    "default-nameserver": ["119.29.29.29", "114.114.114.114", "223.5.5.5"],
-    nameserver: [
-        "119.29.29.29",
-        "114.114.114.114",
-        "223.5.5.5",
-        "https://223.5.5.5/dns-query",
-        "https://dns.alidns.com/dns-query",
-        "https://doh.pub/dns-query",
-    ],
+    "default-nameserver": ["https://223.5.5.5/dns-query#DIRECT"],
+    "proxy-server-nameserver": ["https://223.5.5.5/dns-query#DIRECT"],
+    nameserver: publicDnsServers(DEFAULT_PROXY),
     "fake-ip-filter": [
         "*.lan",
         "*.local",
@@ -249,11 +238,7 @@ const CLASH_VERGE_DNS: Omit<DnsConfig, "ipv6"> = {
         "+.zju.edu",
         "+.yunazju.fun",
     ],
-    "nameserver-policy": {
-        "+.zju.edu.cn": "system",
-        "+.zju.edu": "system",
-        "+.yunazju.fun": "system",
-    },
+    "nameserver-policy": buildNameserverPolicy(DEFAULT_PROXY, ["+.zju.edu", "+.yunazju.fun"]),
 };
 
 export function buildClashVergeConfig(
@@ -274,7 +259,7 @@ export function buildClashVergeConfig(
               webRTCEnabled: false,
               blacklistProxyTarget: DEFAULT_PROXY,
           })
-        : [...CLASH_VERGE_RULES];
+        : [...DNS_PROTECTION_RULES, ...CLASH_VERGE_RULES];
 
     return {
         ...config,
@@ -290,19 +275,20 @@ export function buildClashVergeConfig(
             stack: "gvisor",
             device: "Mihomo_Tun",
             "route-exclude-address": getIPv6TunExclusions(config.proxies),
-            "dns-hijack": ["any:53"],
+            "dns-hijack": TUN_DNS_HIJACK,
             mtu: 1420,
             "auto-route": true,
-            "strict-route": false,
+            "strict-route": true,
             "auto-detect-interface": true,
         },
         "proxy-groups": buildGroups(config.proxies ?? [], blacklist),
-        ...(blacklist && {
-            "rule-providers": getBlacklistRuleProviders(rules, dns),
-            sniffer: snifferConfig,
-            "geodata-mode": true,
-            "geox-url": GEOX_URL,
-        }),
+        "rule-providers": {
+            ...(!blacklist ? config["rule-providers"] : undefined),
+            ...getReferencedRuleProviders(rules, dns),
+        },
+        sniffer: snifferConfig,
+        "geodata-mode": true,
+        "geox-url": GEOX_URL,
         rules,
     };
 }

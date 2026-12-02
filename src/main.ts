@@ -43,7 +43,7 @@ import {
 } from "./node_parser";
 import { getIPv6TunExclusions } from "./ipv6_nodes";
 import { buildRules } from "./rules";
-import { getBlacklistRuleProviders, ruleProviders } from "./rule_providers";
+import { getReferencedRuleProviders, ruleProviders } from "./rule_providers";
 import { buildDns, snifferConfig } from "./dns";
 import { buildTunConfig } from "./tun";
 import { buildBaseLists } from "./selectors";
@@ -128,18 +128,15 @@ function main(config: ClashConfig): ClashConfig {
         countryInfo,
     });
 
-    let automaticProxies = defaultFallback;
-    if (routingType === "blacklist") {
-        // 自动测速只在代理候选中选，避免受限流量被测速组自动切回直连。
-        automaticProxies = proxies?.length
-            ? defaultFallback.filter(
-                  (name) =>
-                      name !== BUILTIN_DIRECT &&
-                      (name !== PROXY_GROUPS.LOW_COST || lowCostNodes.length > 0) &&
-                      (name !== PROXY_GROUPS.LANDING || landingNodes.length > 0)
-              )
-            : [BUILTIN_REJECT];
-    }
+    // 公网 UDP DNS 使用通用代理组，自动测速不能将它切回直连。
+    const automaticProxies = proxies?.length
+        ? defaultFallback.filter(
+              (name) =>
+                  name !== BUILTIN_DIRECT &&
+                  (name !== PROXY_GROUPS.LOW_COST || lowCostNodes.length > 0) &&
+                  (name !== PROXY_GROUPS.LANDING || landingNodes.length > 0)
+          )
+        : [BUILTIN_REJECT];
 
     const proxyGroups = buildProxyGroups({
         routingType,
@@ -164,7 +161,12 @@ function main(config: ClashConfig): ClashConfig {
     });
 
     const finalRules = buildRules({ routingType, quicEnabled, webRTCEnabled });
-    const dns = buildDns({ fakeIPEnabled, dnsIPv6Enabled, lanEnabled, dnsListen });
+    const dns = buildDns({
+        fakeIPEnabled,
+        dnsIPv6Enabled,
+        lanEnabled,
+        dnsListen,
+    });
     const profile = {
         ...(fullConfig ? { "store-selected": true } : {}),
         ...(fakeIPEnabled ? { "store-fake-ip": true } : {}),
@@ -198,7 +200,7 @@ function main(config: ClashConfig): ClashConfig {
         "proxy-groups": proxyGroups,
         "rule-providers":
             routingType === "blacklist"
-                ? getBlacklistRuleProviders(finalRules, dns)
+                ? getReferencedRuleProviders(finalRules, dns)
                 : ruleProviders,
         rules: finalRules,
         sniffer: snifferConfig,

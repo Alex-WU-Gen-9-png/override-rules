@@ -12,7 +12,7 @@
 - 按订阅节点自动识别国家/地区，只生成实际可用的地区策略组。
 - 默认使用黑名单模式。海外 AI、已知受限服务走代理，其余流量直连。白名单模式提供按业务切换的策略组。
 - 支持 `load-balance`、`url-test`、手动选择、低倍率节点、链式代理落地节点等代理组模式。
-- 支持完整配置输出、FakeIP/RedirHost、TUN、局域网透明代理辅助配置、默认双栈、QUIC 和 WebRTC/STUN 策略开关。
+- 支持完整配置输出、FakeIP/RedirHost、TUN、局域网透明代理辅助配置、默认双栈、QUIC、WebRTC/STUN 策略开关和 DNS 泄漏保护。
 - 发布流程自动生成 `convert.js`、`convert.min.js`、`yamls/` 和 `manifest.json`，源码分支不直接提交构建产物。
 
 ## 快速使用
@@ -206,13 +206,15 @@ secret: your-panel-secret
 
 ## DNS 策略
 
-默认 DNS 使用内网 DNS `10.10.0.21`、`10.10.2.21` 解析节点和默认 DNS 服务地址。`nameserver-policy` 将 `zju.edu.cn`、`zju6.edu.cn`（含根域和子域）、`geosite:cn`、腾讯和微信相关域名交给这组 DNS。两个浙大校内域名与 `geosite:cn` 加入 `fake-ip-filter`，返回真实地址。
+黑名单、白名单和 Clash Verge 预设均启用 DNS 保护。TUN 接管 TCP/UDP 53 并启用严格路由。进入普通分流规则的 53、853 流量和已知的 DoH/HTTPDNS 域名会被拒绝。公网查询通过「选择代理」组以 UDP 发送到 `1.1.1.1:53` 和 `8.8.8.8:53`。Clash Verge 预设使用「Default Proxy」。公网解析依赖该策略组选定的出口支持 UDP。 [Mihomo DNS 文档](https://wiki.metacubex.one/en/config/dns/)
+
+黑白名单和 Clash Verge 预设都把校内域名、国内 AI、`geosite:cn` 和 `WeChat` 规则集里的域名交给校内 DNS `10.10.0.21`、`10.10.2.21`。海外 AI 先于通用国内分类匹配，命中后走代理上的公网 DNS。两个清单重叠时，GFW 域名沿用黑名单的国内域名优先顺序。两个浙大校内域名与 `geosite:cn` 加入普通配置的 `fake-ip-filter`，返回真实地址。
+
+普通配置的启动解析和代理节点域名也会发送到校内 DNS，Clash Verge 预设使用阿里 DoH 执行这两类查询。校内 DNS 能看到分配给它的查询，客户端到校内解析器之间使用明文 UDP。校内 DNS 在校外不可达时，命中校内策略的查询可能超时。
 
 不再将整个 `rule-set:ZJU` 绑定到校内 DNS 或加入 FakeIP 过滤。该规则集包含校外学术资源；它们继续按 ZJU 路由规则分流，DNS 则按其他匹配策略或默认上游处理，若同时属于 `geosite:cn` 仍使用校内 DNS。DNS 范围与 ZJU 出站策略组独立。
 
 `ipv6` 和 `dnsipv6` 分别控制内核 IPv6 和 DNS AAAA 查询。需要保留 IPv6 出站并关闭 AAAA 查询时可使用 `#dnsipv6=false`。
-
-微信、QQ 与腾讯相关域名复用上游 `Tencent` 和 `WeChat` 规则集，并在 `nameserver-policy` 中指定到这组内网 DNS。
 
 ## GeoX 资源
 

@@ -210,10 +210,9 @@ export function buildProxyGroups({
         PROXY_GROUPS.MANUAL
     );
     const rejectGroupProxies = [BUILTIN_REJECT, BUILTIN_REJECT_DROP, BUILTIN_DIRECT];
-    const automaticCandidates =
-        routingType === "blacklist" && regexFilter
-            ? { "include-all": true, proxies: [BUILTIN_REJECT] }
-            : { proxies: defaultFallback };
+    const automaticCandidates = regexFilter
+        ? { "include-all": true, proxies: [BUILTIN_REJECT] }
+        : { proxies: defaultFallback };
     const buildRegionalMediaProxies = (countries: string[]): string[] => {
         const regionalFallback = countries
             .map((country) => `${country}${NODE_SUFFIX}`)

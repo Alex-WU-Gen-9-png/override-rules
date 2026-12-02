@@ -6,6 +6,13 @@ const WEBRTC_STUN_UDP_PORTS = [
     3478, 3479, 5349, 5350, 19302, 19303, 19304, 19305, 19306, 19307, 19308, 19309,
 ];
 
+export const DNS_PROTECTION_RULES = [
+    `DST-PORT,53,${BUILTIN_REJECT}`,
+    `DST-PORT,853,${BUILTIN_REJECT}`,
+    `GEOSITE,category-doh,${BUILTIN_REJECT}`,
+    `GEOSITE,category-httpdns-cn,${BUILTIN_REJECT}`,
+];
+
 const NTP_UDP_DIRECT_RULE = `AND,((DST-PORT,123),(NETWORK,UDP)),${BUILTIN_DIRECT}`;
 const AGENTFN_DIRECT_RULE = `DOMAIN-SUFFIX,agentfn.io-vii.com,${BUILTIN_DIRECT}`;
 
@@ -153,7 +160,7 @@ export function buildRules({
     webRTCEnabled: boolean;
     blacklistProxyTarget?: string;
 }): string[] {
-    const ruleList: string[] = [NTP_UDP_DIRECT_RULE];
+    const ruleList: string[] = [...DNS_PROTECTION_RULES, NTP_UDP_DIRECT_RULE];
     if (!quicEnabled) {
         ruleList.push(`AND,((DST-PORT,443),(NETWORK,UDP)),${BUILTIN_REJECT}`);
     }

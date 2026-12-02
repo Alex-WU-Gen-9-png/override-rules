@@ -21,7 +21,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { stringify } from "yaml";
 import { PROXY_GROUPS } from "../../src/constants";
-import { snifferConfig } from "../../src/dns";
+import { buildNameserverPolicy, CAMPUS_DNS_SERVERS, snifferConfig } from "../../src/dns";
 import { ruleCatalog } from "../../src/rule_catalog";
 import { buildRules } from "../../src/rules";
 import type { RoutingType } from "../../src/types";
@@ -30,12 +30,15 @@ const coreBinary = process.env.MIHOMO_BIN;
 const cnIP = "127.0.0.1";
 const foreignIP = "127.0.0.2";
 const voiceIP = "127.0.0.253";
+const privateIP = "127.0.0.254";
 const unlistedCN = "unlisted-domestic.fixture.invalid";
 const unlistedForeign = "unlisted-overseas.fixture.invalid";
 const geoDomains: Record<string, string> = {
     cn: "listed-domestic.fixture.invalid",
     "category-ai-cn": "domestic-ai.fixture.invalid",
     "category-ai-!cn": "ai.fixture.invalid",
+    "category-doh": "doh.fixture.invalid",
+    "category-httpdns-cn": "httpdns.fixture.invalid",
     youtube: "media.fixture.invalid",
     github: "developer.fixture.invalid",
     gfw: "gfw.fixture.invalid",
@@ -72,7 +75,7 @@ async function writeGeoFixtures(directory: string, rules: string[]): Promise<voi
     const geoIPEntries = {
         CN: cnIP,
         US: foreignIP,
-        PRIVATE: "127.0.0.254",
+        PRIVATE: privateIP,
         NETFLIX: "127.0.0.253",
         TELEGRAM: "127.0.0.252",
     };
@@ -96,9 +99,10 @@ async function writeGeoFixtures(directory: string, rules: string[]): Promise<voi
             )
         )
     );
-    const siteNames = new Set(
-        rules.filter((rule) => rule.startsWith("GEOSITE,")).map((rule) => rule.split(",")[1])
-    );
+    const siteNames = new Set([
+        ...Object.keys(geoDomains),
+        ...rules.filter((rule) => rule.startsWith("GEOSITE,")).map((rule) => rule.split(",")[1]),
+    ]);
     const sites = [...siteNames].map((site) => {
         const [name, attribute] = site.split("@");
         const fixtureDomain = geoDomains[site] ?? `${name}.unused.fixture.invalid`;
@@ -149,6 +153,16 @@ function fixtureProviders(port: number, routingType: RoutingType): Record<string
                         { ...provider, url: `http://127.0.0.1:${port}/ruleset/AIAdditional.list` },
                     ];
                 }
+                if (name === "WeChat") {
+                    return [
+                        name,
+                        {
+                            type: "inline",
+                            behavior: provider.behavior,
+                            payload: ["DOMAIN-SUFFIX,wechat.com", "DOMAIN-SUFFIX,wechatos.net"],
+                        },
+                    ];
+                }
                 const domain = providerDomains[name] ?? `${name}.unused-provider.fixture.invalid`;
                 const payload =
                     name === "ChatGPTVoice"
@@ -191,10 +205,12 @@ function readQuestion(message: Buffer): { name: string; end: number; type: numbe
 
 async function startDNSFixture(
     directDial = false
-): Promise<{ socket: dgram.Socket; port: number }> {
+): Promise<{ socket: dgram.Socket; port: number; queries: string[] }> {
     const socket = dgram.createSocket("udp4");
+    const queries: string[] = [];
     socket.on("message", (message, remote) => {
         const question = readQuestion(message);
+        queries.push(question.name);
         // The routing resolver identifies the foreign fixture as US. Only the
         // post-classification DIRECT dial resolver maps it to the HTTP listener.
         const answerIP = !directDial && question.name === unlistedForeign ? foreignIP : cnIP;
@@ -218,7 +234,7 @@ async function startDNSFixture(
     });
     socket.bind(0, "127.0.0.1");
     await once(socket, "listening");
-    return { socket, port: socket.address().port };
+    return { socket, port: socket.address().port, queries };
 }
 
 async function freeTCPPort(): Promise<number> {
@@ -323,7 +339,13 @@ async function sendSniffedHTTP(
     }
 }
 
-async function sendVoiceUDP(socksPort: number, check: () => Promise<void>): Promise<void> {
+async function sendSOCKSUDP(
+    socksPort: number,
+    ip: string,
+    port: number,
+    data: Buffer,
+    check: () => Promise<void>
+): Promise<void> {
     const packet = dgram.createSocket("udp4");
     packet.bind(0, "127.0.0.1");
     await once(packet, "listening");
@@ -337,13 +359,33 @@ async function sendVoiceUDP(socksPort: number, check: () => Promise<void>): Prom
         const response = await readBytes(control, 10);
         assert.deepEqual(response.subarray(0, 4), Buffer.from([5, 0, 0, 1]));
         const relayPort = response.readUInt16BE(8);
-        const target = Buffer.from([0, 0, 0, 1, ...voiceIP.split(".").map(Number), 0, 0, 0]);
-        target.writeUInt16BE(3478, 8);
-        packet.send(target, relayPort, "127.0.0.1");
+        const target = Buffer.from([0, 0, 0, 1, ...ip.split(".").map(Number), 0, 0]);
+        target.writeUInt16BE(port, 8);
+        packet.send(Buffer.concat([target, data]), relayPort, "127.0.0.1");
         await check();
     } finally {
         control.destroy();
         packet.close();
+    }
+}
+
+async function sendSOCKSTCPDNS(socksPort: number, query: Buffer): Promise<void> {
+    const socket = net.createConnection({ host: "127.0.0.1", port: socksPort });
+    socket.setTimeout(3000, () => socket.destroy(new Error("SOCKS TCP DNS fixture timed out")));
+    try {
+        await once(socket, "connect");
+        socket.write(Buffer.from([5, 1, 0]));
+        assert.deepEqual(await readBytes(socket, 2), Buffer.from([5, 0]));
+        socket.write(Buffer.from([5, 1, 0, 1, ...privateIP.split(".").map(Number), 0, 53]));
+        const response = await readBytes(socket, 10);
+        assert.equal(response[1], 0);
+        const size = Buffer.alloc(2);
+        size.writeUInt16BE(query.length);
+        socket.write(Buffer.concat([size, query]));
+        socket.resume();
+        await once(socket, "close");
+    } finally {
+        socket.destroy();
     }
 }
 
@@ -378,6 +420,7 @@ test(
         const directory = await mkdtemp(path.join(os.tmpdir(), "mihomo-domestic-routing-"));
         const dns = await startDNSFixture();
         const directDNS = await startDNSFixture(true);
+        const campusDNS = await startDNSFixture();
         const fixture = await startHTTPFixture();
         try {
             for (const routingType of ["whitelist", "blacklist"] as RoutingType[]) {
@@ -406,6 +449,16 @@ test(
                         await writeGeoFixtures(home, fixedRules);
                         const socksPort = await freeTCPPort();
                         const coreDNSPort = await freeUDPPort();
+                        const nameserverPolicy = Object.fromEntries(
+                            Object.entries(buildNameserverPolicy(PROXY_GROUPS.SELECT)).map(
+                                ([selector, servers]) => [
+                                    selector,
+                                    [
+                                        `127.0.0.1:${Array.isArray(servers) && servers.includes(CAMPUS_DNS_SERVERS[0]) ? campusDNS.port : dns.port}`,
+                                    ],
+                                ]
+                            )
+                        );
                         const config = {
                             "socks-port": socksPort,
                             "bind-address": "127.0.0.1",
@@ -437,6 +490,7 @@ test(
                                 nameserver: [`127.0.0.1:${dns.port}`],
                                 "default-nameserver": [`127.0.0.1:${dns.port}`],
                                 "direct-nameserver": [`127.0.0.1:${directDNS.port}`],
+                                "nameserver-policy": nameserverPolicy,
                             },
                             "proxy-groups": Object.values(PROXY_GROUPS)
                                 .filter((name) => name !== "GLOBAL")
@@ -468,6 +522,102 @@ test(
                                     () => logs
                                 );
                             }
+                            await modeTest.test(
+                                "domestic queries stay on campus and overseas AI beats CN overlap",
+                                async () => {
+                                    for (const [domain, expected, other] of [
+                                        [geoDomains.cn, campusDNS, dns],
+                                        [geoDomains["category-ai-cn"], campusDNS, dns],
+                                        [geoDomains["category-ai-!cn"], dns, campusDNS],
+                                        [geoDomains.gfw, dns, campusDNS],
+                                        ["wechat.com", campusDNS, dns],
+                                        ["wechatos.net", campusDNS, dns],
+                                        ["service.wechatos.net", campusDNS, dns],
+                                    ] as const) {
+                                        const start = expected.queries.length;
+                                        const otherStart = other.queries.length;
+                                        await resolveThroughCore(domain, coreDNSPort);
+                                        assert.ok(
+                                            expected.queries.slice(start).includes(domain),
+                                            domain
+                                        );
+                                        assert.ok(
+                                            !other.queries.slice(otherStart).includes(domain),
+                                            domain
+                                        );
+                                    }
+                                }
+                            );
+                            await modeTest.test(
+                                "the internal resolver answers while TCP and UDP DNS bypasses are rejected",
+                                async () => {
+                                    const query = dnsQuestion(unlistedCN);
+                                    await resolveThroughCore(unlistedCN, coreDNSPort);
+                                    const start = logs.length;
+                                    await sendSOCKSTCPDNS(socksPort, query);
+                                    await waitFor(
+                                        () =>
+                                            logs
+                                                .slice(start)
+                                                .includes("dial REJECT (match DstPort/53)") ||
+                                            logs
+                                                .slice(start)
+                                                .includes("match DstPort(53) using REJECT"),
+                                        () => logs.slice(start)
+                                    );
+                                    const udpStart = logs.length;
+                                    await sendSOCKSUDP(
+                                        socksPort,
+                                        privateIP,
+                                        53,
+                                        query,
+                                        async () => {
+                                            await waitFor(
+                                                () =>
+                                                    logs
+                                                        .slice(udpStart)
+                                                        .split("\n")
+                                                        .some(
+                                                            (line) =>
+                                                                line.includes(`${privateIP}:53`) &&
+                                                                line.includes("REJECT")
+                                                        ),
+                                                () => logs.slice(udpStart)
+                                            );
+                                        }
+                                    );
+                                }
+                            );
+                            await modeTest.test(
+                                "encrypted DNS is rejected before private direct",
+                                async () => {
+                                    const port = 853;
+                                    const target = "REJECT";
+                                    const start = logs.length;
+                                    await sendSOCKSUDP(
+                                        socksPort,
+                                        privateIP,
+                                        port,
+                                        Buffer.from([0]),
+                                        async () => {
+                                            await waitFor(
+                                                () =>
+                                                    logs
+                                                        .slice(start)
+                                                        .split("\n")
+                                                        .some(
+                                                            (line) =>
+                                                                line.includes(
+                                                                    `${privateIP}:${port}`
+                                                                ) &&
+                                                                line.includes(`using ${target}`)
+                                                        ),
+                                                () => logs.slice(start)
+                                            );
+                                        }
+                                    );
+                                }
+                            );
                             async function checkRoute(
                                 domain: string,
                                 rule: string,
@@ -531,6 +681,18 @@ test(
                                 }
                             );
                             const cases = [
+                                [
+                                    "app DoH is rejected",
+                                    geoDomains["category-doh"],
+                                    "GeoSite(category-doh)",
+                                    "REJECT",
+                                ],
+                                [
+                                    "app HTTPDNS is rejected",
+                                    geoDomains["category-httpdns-cn"],
+                                    "GeoSite(category-httpdns-cn)",
+                                    "REJECT",
+                                ],
                                 [
                                     "unlisted CN → mode fallback",
                                     unlistedCN,
@@ -675,20 +837,27 @@ test(
                                                 ),
                                             () => logs.slice(start)
                                         );
-                                        await sendVoiceUDP(socksPort, async () => {
-                                            await waitFor(
-                                                () =>
-                                                    logs
-                                                        .slice(start)
-                                                        .split("\n")
-                                                        .some(
-                                                            (line) =>
-                                                                line.includes(`${voiceIP}:3478`) &&
-                                                                line.includes("REJECT")
-                                                        ),
-                                                () => logs.slice(start)
-                                            );
-                                        });
+                                        await sendSOCKSUDP(
+                                            socksPort,
+                                            voiceIP,
+                                            3478,
+                                            Buffer.from([0]),
+                                            async () => {
+                                                await waitFor(
+                                                    () =>
+                                                        logs
+                                                            .slice(start)
+                                                            .split("\n")
+                                                            .some(
+                                                                (line) =>
+                                                                    line.includes(
+                                                                        `${voiceIP}:3478`
+                                                                    ) && line.includes("REJECT")
+                                                            ),
+                                                    () => logs.slice(start)
+                                                );
+                                            }
+                                        );
                                     }
                                 );
                             }
@@ -703,6 +872,7 @@ test(
         } finally {
             await new Promise<void>((resolve) => dns.socket.close(resolve));
             await new Promise<void>((resolve) => directDNS.socket.close(resolve));
+            await new Promise<void>((resolve) => campusDNS.socket.close(resolve));
             await new Promise<void>((resolve, reject) =>
                 fixture.server.close((error) => (error ? reject(error) : resolve()))
             );

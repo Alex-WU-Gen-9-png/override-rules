@@ -7,7 +7,7 @@ export const ruleProviders: Record<string, RuleProvider> = Object.fromEntries(
         .map(({ name, provider }) => [name, provider])
 );
 
-export function getBlacklistRuleProviders(
+export function getReferencedRuleProviders(
     rules: string[],
     dns: DnsConfig
 ): Record<string, RuleProvider> {

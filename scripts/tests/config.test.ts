@@ -66,11 +66,80 @@ test("campus DNS and real-address exceptions exclude the broad academic ruleset"
     const dns = config.dns;
     assert.ok(dns);
     for (const domain of ["+.zju.edu.cn", "+.zju6.edu.cn"]) {
-        assert.deepEqual(dns["nameserver-policy"]?.[domain], ["10.10.0.21", "10.10.2.21"]);
+        assert.deepEqual(dns["nameserver-policy"]?.[domain], [
+            "udp://10.10.0.21#DIRECT",
+            "udp://10.10.2.21#DIRECT",
+        ]);
         assert.ok(dns["fake-ip-filter"]?.includes(domain));
     }
     assert.equal(dns["nameserver-policy"]?.["rule-set:ZJU"], undefined);
     assert.ok(!dns["fake-ip-filter"]?.includes("rule-set:ZJU"));
+});
+
+test("domestic DNS uses campus upstreams and overseas AI wins over broad CN matches", () => {
+    const campus = ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"];
+    for (const type of ["blacklist", "whitelist"]) {
+        for (const profile of ["", "clash-verge"]) {
+            const config = generate({ type, profile });
+            const policy = config.dns?.["nameserver-policy"];
+            assert.ok(policy);
+            for (const selector of [
+                "+.zju.edu.cn",
+                "+.zju6.edu.cn",
+                "rule-set:WeChat",
+                "geosite:category-ai-cn",
+                "geosite:cn",
+            ]) {
+                assert.deepEqual(policy[selector], campus);
+            }
+            assert.deepEqual(policy["geosite:category-ai-!cn"], config.dns?.nameserver);
+            assert.deepEqual(
+                Object.keys(policy).filter((key) => key.startsWith("geosite:")),
+                ["geosite:category-ai-cn", "geosite:category-ai-!cn", "geosite:cn"]
+            );
+            assert.equal(policy["rule-set:Tencent"], undefined);
+            assert.equal(policy["+.wechatos.net"], undefined);
+            assert.equal(
+                config["rule-providers"]?.Tencent?.type,
+                type === "whitelist" && !profile ? "http" : undefined
+            );
+            assert.equal(config["rule-providers"]?.WeChat?.type, "http");
+            assert.deepEqual(
+                config.rules?.filter((rule) => rule.startsWith("RULE-SET,WeChat,")),
+                type === "whitelist" && !profile ? ["RULE-SET,WeChat,国内应用"] : []
+            );
+        }
+    }
+});
+
+test("DNS guards run before business routing for all modes and profiles", () => {
+    for (const type of ["blacklist", "whitelist"]) {
+        for (const profile of ["", "clash-verge"]) {
+            const config = generate({ type, profile });
+            const rules = config.rules ?? [];
+            assert.deepEqual(rules.slice(0, 4), [
+                "DST-PORT,53,REJECT",
+                "DST-PORT,853,REJECT",
+                "GEOSITE,category-doh,REJECT",
+                "GEOSITE,category-httpdns-cn,REJECT",
+            ]);
+            const dnsTarget = profile ? "Default Proxy" : "选择代理";
+            assert.ok(
+                !rules.some((rule) => rule.includes("(DST-PORT,443)") && rule.includes("IP-CIDR"))
+            );
+            assert.deepEqual(config.tun?.["dns-hijack"], ["any:53", "tcp://any:53"]);
+            assert.equal(config.tun?.["strict-route"], true);
+            assert.deepEqual(config.dns?.nameserver, [
+                `udp://1.1.1.1#${dnsTarget}`,
+                `udp://8.8.8.8#${dnsTarget}`,
+            ]);
+            const bootstrap = profile
+                ? ["https://223.5.5.5/dns-query#DIRECT"]
+                : ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"];
+            assert.deepEqual(config.dns?.["default-nameserver"], bootstrap);
+            assert.deepEqual(config.dns?.["proxy-server-nameserver"], bootstrap);
+        }
+    }
 });
 
 test("generated routing uses a single ZJU provider for campus domains and addresses", () => {
@@ -154,9 +223,11 @@ test("both default profiles apply the same blacklist and load only referenced pr
                 ) || config.dns?.["nameserver-policy"]?.[`rule-set:${provider}`]
             );
         }
-        assert.ok(!config.rules?.some((rule) => rule.includes("(DST-PORT,443)")));
+        assert.ok(!config.rules?.includes("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT"));
     }
-    assert.ok(generate({ quic: "false" }).rules?.some((rule) => rule.includes("(DST-PORT,443)")));
+    assert.ok(
+        generate({ quic: "false" }).rules?.includes("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT")
+    );
     assert.equal(generate({ type: "whitelist" })["rule-providers"]?.AIAdditional, undefined);
     assert.equal(
         generate({ profile: "clash-verge", type: "whitelist" }).rules?.at(-1),
@@ -164,16 +235,20 @@ test("both default profiles apply the same blacklist and load only referenced pr
     );
 });
 
-test("blacklist automatic groups use proxy nodes even when names do not match a region or preset", () => {
-    const input = { proxies: [{ name: "Node", type: "socks5", server: "example.com" }] };
+test("automatic groups keep public UDP DNS on proxy nodes even without matching region names", () => {
+    const input = {
+        proxies: [{ name: "Node", type: "socks5", server: "example.com" }],
+    };
     const group = (config: ClashConfig, name: string) =>
         config["proxy-groups"]?.find((item) => item.name === name);
     for (const name of ["自动选择", "故障转移"]) {
-        assert.deepEqual(group(generate({}, input), name)?.proxies, ["手动选择"]);
-        const regexGroup = group(generate({ regex: "true" }, input), name);
-        assert.equal(regexGroup?.["include-all"], true);
-        assert.deepEqual(regexGroup?.proxies, ["REJECT"]);
-        assert.deepEqual(group(generate({}), name)?.proxies, ["REJECT"]);
+        for (const type of ["blacklist", "whitelist"]) {
+            assert.deepEqual(group(generate({ type }, input), name)?.proxies, ["手动选择"]);
+            const regexGroup = group(generate({ type, regex: "true" }, input), name);
+            assert.equal(regexGroup?.["include-all"], true);
+            assert.deepEqual(regexGroup?.proxies, ["REJECT"]);
+            assert.deepEqual(group(generate({ type }), name)?.proxies, ["REJECT"]);
+        }
     }
     assert.deepEqual(group(generate({ profile: "clash-verge" }, input), "Auto")?.proxies, ["Node"]);
     assert.deepEqual(group(generate({ profile: "clash-verge" }), "Auto")?.proxies, ["REJECT"]);

@@ -1,5 +1,7 @@
 import type { TunConfig } from "./types";
 
+export const TUN_DNS_HIJACK = ["any:53", "tcp://any:53"];
+
 interface BuildTunConfigInput {
     tunEnabled: boolean;
     lanEnabled: boolean;
@@ -36,7 +38,7 @@ export function buildTunConfig({
         stack: "system",
         device: "Mihomo_Tun",
         "route-exclude-address": uniqueValues([...baseRouteExcludeAddress, ...routeExcludeAddress]),
-        "dns-hijack": ["any:53", "tcp://any:53", "tls://any:853"],
+        "dns-hijack": TUN_DNS_HIJACK,
         mtu: 1500,
         "auto-route": true,
         ...(tunEnabled && lanEnabled ? { "auto-redirect": true } : {}),
