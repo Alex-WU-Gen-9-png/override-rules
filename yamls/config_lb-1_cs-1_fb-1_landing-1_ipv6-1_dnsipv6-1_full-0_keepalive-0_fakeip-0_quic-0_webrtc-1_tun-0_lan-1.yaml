@@ -1,0 +1,285 @@
+ipv6: true
+proxy-groups:
+  - name: 选择代理
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Proxy.png
+    type: select
+    proxies:
+      - 自动选择
+      - 落地节点
+      - 香港节点
+      - 台湾节点
+      - 新加坡节点
+      - 日本节点
+      - 美国节点
+      - 低倍率节点
+      - 手动选择
+      - DIRECT
+  - name: 手动选择
+    icon: https://cdn.jsdelivr.net/gh/shindgewongxj/WHATSINStash@master/icon/select.png
+    include-all: true
+    type: select
+  - name: 前置代理
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Area.png
+    type: select
+    include-all: true
+    exclude-filter: (?i)家宽|家庭宽带|商宽|商业宽带|星链|Starlink|落地
+    proxies:
+      - 香港节点
+      - 台湾节点
+      - 新加坡节点
+      - 日本节点
+      - 美国节点
+      - DIRECT
+  - name: 落地节点
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png
+    type: select
+    include-all: true
+    filter: (?i)家宽|家庭宽带|商宽|商业宽带|星链|Starlink|落地
+  - name: AI服务
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png
+    type: select
+    proxies:
+      - 选择代理
+      - 落地节点
+      - 香港节点
+      - 台湾节点
+      - 新加坡节点
+      - 日本节点
+      - 美国节点
+      - 低倍率节点
+      - 手动选择
+      - DIRECT
+  - name: 自动选择
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Auto.png
+    type: url-test
+    url: http://cp.cloudflare.com/generate_204
+    include-all: true
+    proxies:
+      - REJECT
+    interval: 60
+    tolerance: 20
+  - name: 低倍率节点
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Lab.png
+    type: url-test
+    url: http://cp.cloudflare.com/generate_204
+    interval: 60
+    tolerance: 20
+    include-all: true
+    filter: (?i)0\.[0-5]|低倍率|省流|实验性
+  - name: 香港节点
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Hong_Kong.png
+    url: http://cp.cloudflare.com/generate_204
+    interval: 60
+    tolerance: 20
+    type: load-balance
+    strategy: sticky-sessions
+    include-all: true
+    filter: 香港|港|\b(?:HK|hk)(?:[-_ ]?\d+(?:[-_ ]?[A-Za-z]{2,})?)?\b|Hong
+      Kong|HongKong|hongkong|HONG
+      KONG|HONGKONG|深港|HKG|九龙|Kowloon|新界|沙田|荃湾|葵涌|🇭🇰
+    exclude-filter: (?i)家宽|家庭宽带|商宽|商业宽带|星链|Starlink|落地
+  - name: 台湾节点
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Taiwan.png
+    url: http://cp.cloudflare.com/generate_204
+    interval: 60
+    tolerance: 20
+    type: load-balance
+    strategy: sticky-sessions
+    include-all: true
+    filter: 台|新北|彰化|\b(?:TW|tw)(?:[-_ ]?\d+(?:[-_
+      ]?[A-Za-z]{2,})?)?\b|Taiwan|TAIWAN|TWN|TPE|ROC|🇹🇼|🇼🇸
+    exclude-filter: (?i)家宽|家庭宽带|商宽|商业宽带|星链|Starlink|落地
+  - name: 新加坡节点
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Singapore.png
+    url: http://cp.cloudflare.com/generate_204
+    interval: 60
+    tolerance: 20
+    type: load-balance
+    strategy: sticky-sessions
+    include-all: true
+    filter: 新加坡|坡|狮城|\b(?:SG|sg)(?:[-_ ]?\d+(?:[-_
+      ]?[A-Za-z]{2,})?)?\b|Singapore|SINGAPORE|SIN|🇸🇬
+    exclude-filter: (?i)家宽|家庭宽带|商宽|商业宽带|星链|Starlink|落地
+  - name: 日本节点
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Japan.png
+    url: http://cp.cloudflare.com/generate_204
+    interval: 60
+    tolerance: 20
+    type: load-balance
+    strategy: sticky-sessions
+    include-all: true
+    filter: 日本|川日|东京|大阪|泉日|埼玉|沪日|深日|\b(?:JP|jp)(?:[-_ ]?\d+(?:[-_
+      ]?[A-Za-z]{2,})?)?\b|Japan|JAPAN|JPN|NRT|HND|KIX|TYO|OSA|关西|Kansai|KANSAI|🇯🇵
+    exclude-filter: (?i)家宽|家庭宽带|商宽|商业宽带|星链|Starlink|落地
+  - name: 美国节点
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/United_States.png
+    url: http://cp.cloudflare.com/generate_204
+    interval: 60
+    tolerance: 20
+    type: load-balance
+    strategy: sticky-sessions
+    include-all: true
+    filter: 美国|美|波特兰|达拉斯|俄勒冈|凤凰城|费利蒙|硅谷|拉斯维加斯|洛杉矶|圣何塞|圣克拉拉|西雅图|芝加哥|纽约|亚特兰大|迈阿密|华盛顿|\b(?:US|us)(?:[-_
+      ]?\d+(?:[-_ ]?[A-Za-z]{2,})?)?\b|United States|UnitedStates|UNITED
+      STATES|USA|America|AMERICA|JFK|EWR|IAD|ATL|ORD|MIA|NYC|LAX|SFO|SEA|DFW|SJC|🇺🇸
+    exclude-filter: (?i)家宽|家庭宽带|商宽|商业宽带|星链|Starlink|落地
+  - name: GLOBAL
+    icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Global.png
+    include-all: true
+    type: select
+    proxies:
+      - 选择代理
+      - 手动选择
+      - 前置代理
+      - 落地节点
+      - AI服务
+      - 自动选择
+      - 低倍率节点
+      - 香港节点
+      - 台湾节点
+      - 新加坡节点
+      - 日本节点
+      - 美国节点
+      - DIRECT
+rule-providers:
+  ZJU:
+    type: http
+    behavior: classical
+    format: text
+    interval: 86400
+    url: https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules@main/ruleset/ZJU.list
+    path: ./ruleset/ZJU.list
+  Lan:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Lan/Lan_No_Resolve.yaml
+    path: ./ruleset/Lan.yaml
+  AppleIntelligence:
+    type: http
+    behavior: classical
+    format: text
+    interval: 86400
+    url: https://ruleset.skk.moe/Clash/non_ip/apple_intelligence.txt
+    path: ./ruleset/AppleIntelligence.txt
+  AIAdditional:
+    type: http
+    behavior: classical
+    format: text
+    interval: 86400
+    url: https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules@main/ruleset/AIAdditional.list
+    path: ./ruleset/AIAdditional.list
+  WeChat:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/WeChat/WeChat_No_Resolve.yaml
+    path: ./ruleset/WeChat.yaml
+rules:
+  - DST-PORT,53,REJECT
+  - DST-PORT,853,REJECT
+  - GEOSITE,category-doh,REJECT
+  - GEOSITE,category-httpdns-cn,REJECT
+  - GEOSITE,category-stun,AI服务
+  - GEOSITE,category-stun,REJECT
+  - DOMAIN-REGEX,(?:^|\.)(?:stuns?|turns?)(?:[0-9]+|-[a-z0-9-]+)?(?:\.|$),AI服务
+  - DOMAIN-REGEX,(?:^|\.)(?:stuns?|turns?)(?:[0-9]+|-[a-z0-9-]+)?(?:\.|$),REJECT
+  - DST-PORT,3478-3481/5349-5350/19302-19309,AI服务
+  - DST-PORT,3478-3481/5349-5350/19302-19309,REJECT
+  - AND,((DST-PORT,123),(NETWORK,UDP)),DIRECT
+  - AND,((DST-PORT,443),(NETWORK,UDP)),REJECT
+  - GEOSITE,private,DIRECT
+  - GEOSITE,connectivity-check,DIRECT
+  - DOMAIN-SUFFIX,agentfn.io-vii.com,DIRECT
+  - GEOIP,private,DIRECT,no-resolve
+  - RULE-SET,ZJU,DIRECT
+  - RULE-SET,Lan,DIRECT
+  - GEOSITE,category-ai-cn,DIRECT
+  - GEOSITE,category-ai-!cn,AI服务
+  - GEOSITE,category-ai-!cn,REJECT
+  - RULE-SET,AppleIntelligence,AI服务
+  - RULE-SET,AppleIntelligence,REJECT
+  - RULE-SET,AIAdditional,AI服务
+  - RULE-SET,AIAdditional,REJECT
+  - GEOSITE,cn,DIRECT
+  - GEOSITE,gfw,选择代理
+  - GEOSITE,gfw,REJECT
+  - GEOSITE,telegram,选择代理
+  - GEOSITE,telegram,REJECT
+  - GEOIP,telegram,选择代理,no-resolve
+  - GEOIP,telegram,REJECT,no-resolve
+  - MATCH,DIRECT
+sniffer:
+  sniff:
+    TLS:
+      ports:
+        - 443
+        - 8443
+    HTTP:
+      ports:
+        - 80
+        - 8080-8880
+      override-destination: true
+    QUIC:
+      ports:
+        - 443
+        - 8443
+  override-destination: false
+  enable: true
+  force-dns-mapping: true
+  skip-domain:
+    - Mijia Cloud
+    - dlg.io.mi.com
+    - +.push.apple.com
+dns:
+  enable: true
+  listen: 0.0.0.0:53
+  ipv6: true
+  prefer-h3: false
+  respect-rules: true
+  enhanced-mode: redir-host
+  proxy-server-nameserver:
+    - udp://10.10.0.21#DIRECT
+    - udp://10.10.2.21#DIRECT
+  default-nameserver:
+    - udp://10.10.0.21#DIRECT
+    - udp://10.10.2.21#DIRECT
+  nameserver:
+    - udp://1.1.1.1#选择代理
+    - udp://8.8.8.8#选择代理
+  nameserver-policy:
+    +.zju.edu.cn: &a1
+      - udp://10.10.0.21#DIRECT
+      - udp://10.10.2.21#DIRECT
+    +.zju6.edu.cn: *a1
+    geosite:category-ai-cn: *a1
+    geosite:category-ai-!cn:
+      - udp://1.1.1.1#选择代理
+      - udp://8.8.8.8#选择代理
+    geosite:cn: *a1
+    rule-set:WeChat: *a1
+tun:
+  enable: false
+  stack: system
+  device: Mihomo_Tun
+  route-exclude-address:
+    - 172.16.0.0/12
+    - 100.64.0.0/10
+    - 192.168.0.0/16
+    - fd7a:115c:a1e0::/48
+  dns-hijack:
+    - any:53
+    - tcp://any:53
+  mtu: 1500
+  auto-route: true
+  auto-detect-interface: true
+  strict-route: true
+geodata-mode: true
+geox-url:
+  geoip: https://cdn.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geoip.dat
+  geosite: https://cdn.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat
+  mmdb: https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/Country.mmdb
+  asn: https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/GeoLite2-ASN.mmdb
+
