@@ -80,6 +80,10 @@ function isWildcardAddress(address: string): boolean {
     return ["*", "0.0.0.0", "::", "[::]", ""].includes(address);
 }
 
+function formatBindAddress(address: string): string {
+    return address.includes(":") && !address.startsWith("[") ? `[${address}]` : address;
+}
+
 function resolveInboundBindAddress(value: unknown, dnsListen: string): string {
     const explicitAddress = parseTrimmedString(value);
     if (explicitAddress) return explicitAddress;
@@ -103,6 +107,7 @@ export function buildFeatureFlags(args: ScriptArgs): FeatureFlags {
         args.dnslisten ?? args.dns_listen,
         FEATURE_FLAG_DEFAULTS.dnsListen
     );
+    const bindAddress = parseTrimmedString(args.bind);
 
     return {
         routingType,
@@ -130,17 +135,20 @@ export function buildFeatureFlags(args: ScriptArgs): FeatureFlags {
             args.inboundlan ?? args.inbound_lan,
             FEATURE_FLAG_DEFAULTS.inboundLanEnabled
         ),
-        inboundBindAddress: resolveInboundBindAddress(
-            args.inboundbind ?? args.inbound_bind,
-            dnsListen
+        inboundBindAddress: formatBindAddress(
+            bindAddress ||
+                resolveInboundBindAddress(args.inboundbind ?? args.inbound_bind, dnsListen)
         ),
         inboundAuth: parseCommaSeparatedStrings(
             args.inboundauth ?? args.inbound_auth,
             FEATURE_FLAG_DEFAULTS.inboundAuth
         ),
-        panelBindAddress: parseNonEmptyTrimmedString(
-            args.panelbind ?? args.panel_bind,
-            FEATURE_FLAG_DEFAULTS.panelBindAddress
+        panelBindAddress: formatBindAddress(
+            bindAddress ||
+                parseNonEmptyTrimmedString(
+                    args.panelbind ?? args.panel_bind,
+                    FEATURE_FLAG_DEFAULTS.panelBindAddress
+                )
         ),
         countryThreshold: parseNumber(args.threshold, FEATURE_FLAG_DEFAULTS.countryThreshold),
         panelPort: parsePort(args.panelport, FEATURE_FLAG_DEFAULTS.panelPort),

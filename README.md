@@ -41,8 +41,8 @@ https://raw.githubusercontent.com/Alex-WU-Gen-9-png/override-rules/refs/heads/pr
 # 启用落地节点和负载均衡
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#landing=true&loadbalance=true
 
-# 输出完整配置，并设置 MetaXD 面板端口和密码
-https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&panelport=9090&panelsecret=your-password
+# 输出完整配置，将入站和 MetaXD 面板绑定到同一 IP，并设置面板端口和密码
+https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&bind=192.168.50.42&panelport=9090&panelsecret=your-password
 
 # 启用完整配置、TUN 和局域网透明代理辅助配置，并指定局域网 DNS 监听地址
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&tun=true&lan=true&dnslisten=192.168.50.42:53
@@ -93,7 +93,7 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 | `fallback` | `false` | 将国家/地区节点组改为 `fallback`，并移除全局「故障转移」组；`loadbalance=true` 时仍优先使用 `load-balance`。 |
 | `landing` | `false` | 启用落地节点和前置代理组，用于链式代理场景。 |
 | `ipv6` | `true` | 控制 Mihomo 的顶层 IPv6 支持，可显式关闭。 |
-| `dnsipv6` / `dns_ipv6` | `true` | 独立控制 `dns.ipv6`，决定 DNS 是否返回 AAAA 记录。 |
+| `dnsipv6` | `true` | 独立控制 `dns.ipv6`，决定 DNS 是否返回 AAAA 记录。 |
 | `full` | `false` | 输出完整 Mihomo 配置，适合纯内核启动。 |
 | `keepalive` | `false` | 启用 TCP keep-alive。移动设备无明确需求时不建议开启。 |
 | `fakeip` | `true` | DNS 增强模式使用 `fake-ip`；显式传 `false` 时使用 `redir-host`。 |
@@ -101,16 +101,15 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 | `regex` | `false` | 国家/地区代理组使用 `include-all` + `filter`，由 Mihomo 运行时筛选节点。 |
 | `tun` | `false` | 启用 TUN 模式，自动配置路由、DNS 劫持和接口探测。 |
 | `lan` | `false` | 启用局域网透明代理辅助配置；与 `tun=true` 搭配时会启用 `auto-redirect`。 |
-| `dnslisten` / `dns_listen` | `0.0.0.0:53` | `lan=true` 时写入 `dns.listen`；可指定为局域网地址，例如 `192.168.50.42:53`，避免 `0.0.0.0:53` 与系统 DNS 服务端口冲突。 |
-| `inboundlan` / `inbound_lan` | `true` | 写入 `allow-lan`，控制 HTTP/SOCKS 等入站是否允许局域网访问；透明代理场景默认保持开启。 |
-| `inboundbind` / `inbound_bind` | 自动 | 写入 `bind-address`；默认复用 `dnslisten` 的监听地址，若 `dnslisten` 为 `0.0.0.0`、`::` 或 `*` 则回退到 `127.0.0.1`，避免 HTTP/SOCKS 代理暴露到公网网卡。 |
-| `inboundauth` / `inbound_auth` | 空 | 写入 HTTP/SOCKS 入站认证，格式为 `用户名:密码`；多个账号用英文逗号分隔，特殊字符请先 URL Encode。 |
+| `dnslisten` | `0.0.0.0:53` | `lan=true` 时写入 `dns.listen`；可指定为局域网地址，例如 `192.168.50.42:53`，避免 `0.0.0.0:53` 与系统 DNS 服务端口冲突。 |
+| `inboundlan` | `true` | 写入 `allow-lan`，控制 HTTP/SOCKS 等入站是否允许局域网访问；透明代理场景默认保持开启。 |
+| `bind` | 空 | `full=true` 时，将 `bind-address` 和 `external-controller` 绑定到同一个 IPv4 或 IPv6 地址。只传 IP，面板端口使用 `panelport`。 |
+| `inboundauth` | 空 | 写入 HTTP/SOCKS 入站认证，格式为 `用户名:密码`；多个账号用英文逗号分隔，特殊字符请先 URL Encode。 |
 | `threshold` | `0` | 国家/地区节点数小于该值时不显示对应地区组。 |
-| `panelbind` / `panel_bind` | `127.0.0.1` | MetaXD 面板控制监听地址，仅在 `full=true` 时生效。 |
 | `panelport` | `9999` | MetaXD 面板控制端口，仅在 `full=true` 时生效。 |
 | `panelsecret` | 空 | MetaXD 面板访问密码，仅在 `full=true` 时生效；特殊字符请先 URL Encode。 |
 
-旧的 `webrtc` 参数已弃用并停用。
+`dns_ipv6`、`dns_listen`、`inbound_lan`、`inbound_auth`、`inboundbind`、`inbound_bind`、`panelbind` 和 `panel_bind` 已弃用，旧链接仍可解析。传入 `bind` 时，它优先于旧的入站和面板绑定参数。`ipv6interface`、`ipv6_interface` 和 `webrtc` 已弃用并停用。常用链接可省略默认的 `fakeip=true` 和 `ipv6=true`。
 
 导入后可在 Mihomo WebUI/GUI 为「AI服务」选择出口。白名单模式还提供「国内应用」等可切换的业务策略组。
 
@@ -186,9 +185,9 @@ proxies:
 
 ## IPv6、TUN 与 LAN
 
-IPv6 和 DNS AAAA 查询默认开启，TUN 自动探测出口接口。脚本保留订阅节点自带的出站设置，旧的 `ipv6interface` 参数已停用。节点使用 IPv6 字面量地址时，其 `/128` 仍会加入 TUN 路由排除列表。
+IPv6 和 DNS AAAA 查询默认开启，TUN 自动探测出口接口。脚本保留订阅节点自带的出站设置。节点使用 IPv6 字面量地址时，其 `/128` 仍会加入 TUN 路由排除列表。
 
-`full=true` 会保留 `allow-lan: true`，以免影响路由器透明代理入站；但 HTTP/SOCKS 的 `bind-address` 默认不再使用 `*`。如果传入 `dnslisten=192.168.50.42:53`，脚本会默认把 `bind-address` 推导为 `192.168.50.42`；如果 `dnslisten` 仍是 `0.0.0.0:53` 这类泛监听地址，则回退为 `127.0.0.1`。
+`full=true` 默认启用 `allow-lan`。省略 `bind` 和旧绑定参数时，HTTP/SOCKS 入站复用 `dnslisten` 的 IP，遇到 `0.0.0.0:53` 等泛监听地址时回退到 `127.0.0.1`。面板默认监听 `127.0.0.1`。
 
 `lan=true` 会写入 `dns.listen`，默认值是 `0.0.0.0:53`。如果运行环境已有 `systemd-resolved`、dnsmasq、AdGuard Home 或其他 DNS 服务占用 53 端口，可以用 `dnslisten=192.168.50.42:53` 指定具体局域网地址，避免监听所有 IPv4 地址导致端口冲突，同时也让 HTTP/SOCKS 入站默认绑定到同一个内网地址。
 
@@ -264,7 +263,7 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules@vX.Y.Z/yamls/config
 
 生成器会固定传入 `regex=true`，因此静态 YAML 始终使用正则筛选模式，不受 JS 链接里的 `regex` 参数影响。CI 使用虚拟节点生成静态 YAML，无法像 JS 动态脚本那样根据真实订阅节点生成专属策略组。
 
-静态 YAML 文件名只组合布尔参数；`dnslisten` 这类运行环境相关的字符串参数仅支持 JS 动态覆写。
+静态 YAML 文件名只组合布尔参数。`bind`、`dnslisten` 这类运行环境相关的字符串参数仅支持 JS 动态覆写。
 
 静态文件名保留 `webrtc-0` 与 `webrtc-1` 以兼容旧链接，两者生成相同的 WebRTC 策略。
 

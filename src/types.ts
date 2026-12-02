@@ -7,6 +7,7 @@ export interface ScriptArgs {
     landing?: string;
     ipv6?: string;
     dnsipv6?: string;
+    /** @deprecated Use dnsipv6. */
     dns_ipv6?: string;
     full?: string;
     keepalive?: string;
@@ -19,14 +20,22 @@ export interface ScriptArgs {
     tun?: string;
     lan?: string;
     dnslisten?: string;
+    /** @deprecated Use dnslisten. */
     dns_listen?: string;
     inboundlan?: string;
+    /** @deprecated Use inboundlan. */
     inbound_lan?: string;
+    bind?: string;
+    /** @deprecated Use bind. */
     inboundbind?: string;
+    /** @deprecated Use bind. */
     inbound_bind?: string;
     inboundauth?: string;
+    /** @deprecated Use inboundauth. */
     inbound_auth?: string;
+    /** @deprecated Use bind. */
     panelbind?: string;
+    /** @deprecated Use bind. */
     panel_bind?: string;
     panelport?: string;
     panelsecret?: string;

@@ -10,24 +10,24 @@ https://github.com/Alex-WU-Gen-9-png/override-rules
 - fallback: 将国家/地区节点组改为故障转移（默认 false；启用后不生成全局「故障转移」组；loadbalance=true 时仍优先使用 load-balance）
 - landing: 启用落地节点功能（如机场家宽/星链/落地分组，默认 false）
 - ipv6: 启用顶层 IPv6 支持（默认 true）
-- dnsipv6/dns_ipv6: DNS 返回 IPv6 地址（默认 true）
+- dnsipv6: DNS 返回 IPv6 地址（默认 true）
 - tun: 启用 TUN 模式（默认 false）
 - lan: 启用局域网代理支持（默认 false；透明代理需配合 tun=true）
-- dnslisten/dns_listen: lan=true 时的 DNS 监听地址（默认 0.0.0.0:53）
-- inboundlan/inbound_lan: 允许 HTTP/SOCKS 入站被局域网访问（默认 true）
-- inboundbind/inbound_bind: HTTP/SOCKS 入站绑定地址（默认复用 dnslisten 地址；泛监听时回退到 127.0.0.1）
-- inboundauth/inbound_auth: HTTP/SOCKS 入站认证，多个账号用英文逗号分隔（默认空）
+- dnslisten: lan=true 时的 DNS 监听地址（默认 0.0.0.0:53）
+- inboundlan: 允许 HTTP/SOCKS 入站被局域网访问（默认 true）
+- bind: HTTP/SOCKS 入站和 MetaXD 面板共用的监听 IP（仅 full=true 时生效）
+- inboundauth: HTTP/SOCKS 入站认证，多个账号用英文逗号分隔（默认空）
 - full: 输出完整配置（适合纯内核启动，默认 false）
 - keepalive: 启用 tcp-keep-alive（默认 false）
 - fakeip: DNS 使用 FakeIP 模式（默认 true；传 false 时为 RedirHost）
 - quic: 允许 QUIC 流量（UDP 443，黑名单默认 true，白名单默认 false）
 - threshold: 地区节点数量小于该值时不显示分组 (默认 0)
 - regex: 使用正则过滤模式（include-all + filter）写入各地区代理组，而非直接枚举节点名称（默认 false）
-- panelbind/panel_bind: MetaXD 面板控制地址（仅 full=true 时生效，默认 127.0.0.1）
 - panelport: MetaXD 面板控制端口（仅 full=true 时生效，默认 9999）
 - panelsecret: MetaXD 面板访问密码（仅 full=true 时生效，默认空）
 
-已弃用且停用：webrtc。
+已弃用但仍兼容：dns_ipv6、dns_listen、inbound_lan、inbound_auth、inboundbind、inbound_bind、panelbind、panel_bind。
+已弃用且停用：ipv6interface、ipv6_interface、webrtc。
 
 源码已迁移至 `src/*.ts`。
 */
@@ -161,12 +161,7 @@ function main(config: ClashConfig): ClashConfig {
     });
 
     const finalRules = buildRules({ routingType, quicEnabled });
-    const dns = buildDns({
-        fakeIPEnabled,
-        dnsIPv6Enabled,
-        lanEnabled,
-        dnsListen,
-    });
+    const dns = buildDns({ fakeIPEnabled, dnsIPv6Enabled, lanEnabled, dnsListen });
     const profile = {
         ...(fullConfig ? { "store-selected": true } : {}),
         ...(fakeIPEnabled ? { "store-fake-ip": true } : {}),

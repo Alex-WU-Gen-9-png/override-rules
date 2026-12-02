@@ -153,6 +153,60 @@ test("DNS and WebRTC guards run before business routing for all modes and profil
     }
 });
 
+test("deprecated underscore aliases still generate the same configuration", () => {
+    const legacy = {
+        full: "true",
+        lan: "true",
+        dns_ipv6: "false",
+        dns_listen: "192.0.2.42:53",
+        inbound_lan: "false",
+        inbound_bind: "127.0.0.2",
+        inbound_auth: "fixture:fixture",
+        panel_bind: "127.0.0.3",
+    };
+    assert.deepEqual(
+        generate(legacy),
+        generate({
+            full: "true",
+            lan: "true",
+            dnsipv6: "false",
+            dnslisten: "192.0.2.42:53",
+            inboundlan: "false",
+            inboundbind: "127.0.0.2",
+            inboundauth: "fixture:fixture",
+            panelbind: "127.0.0.3",
+        })
+    );
+});
+
+test("bind sets both listener hosts and takes precedence over deprecated parameters", () => {
+    const args = {
+        full: "true",
+        lan: "true",
+        dnslisten: "192.0.2.42:53",
+        panelport: "40404",
+    };
+    const legacy = { inboundbind: "127.0.0.2", panelbind: "127.0.0.3" };
+    const defaultConfig = generate(args);
+    assert.equal(defaultConfig["bind-address"], "192.0.2.42");
+    assert.equal(defaultConfig["external-controller"], "127.0.0.1:40404");
+    const legacyConfig = generate({ ...args, ...legacy });
+    assert.equal(legacyConfig["bind-address"], "127.0.0.2");
+    assert.equal(legacyConfig["external-controller"], "127.0.0.3:40404");
+
+    for (const [bind, expectedHost] of [
+        ["192.0.2.5", "192.0.2.5"],
+        ["2001:db8::5", "[2001:db8::5]"],
+        ["[2001:db8::5]", "[2001:db8::5]"],
+    ]) {
+        const config = generate({ ...args, ...legacy, bind });
+        assert.equal(config["bind-address"], expectedHost);
+        assert.equal(config["external-controller"], `${expectedHost}:40404`);
+        assert.equal(config.dns?.listen, args.dnslisten);
+    }
+    assert.equal(generate({ bind: "192.0.2.5" })["external-controller"], undefined);
+});
+
 test("generated routing uses a single ZJU provider for campus domains and addresses", () => {
     for (const [args, target] of [
         [{}, "DIRECT"],
@@ -244,9 +298,7 @@ test("both default profiles apply the same blacklist and load only referenced pr
 });
 
 test("automatic groups keep public UDP DNS on proxy nodes even without matching region names", () => {
-    const input = {
-        proxies: [{ name: "Node", type: "socks5", server: "example.com" }],
-    };
+    const input = { proxies: [{ name: "Node", type: "socks5", server: "example.com" }] };
     const group = (config: ClashConfig, name: string) =>
         config["proxy-groups"]?.find((item) => item.name === name);
     for (const name of ["自动选择", "故障转移"]) {
