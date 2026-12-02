@@ -19,6 +19,24 @@ import { buildList, isNotNull } from "./utils";
 
 const PROXY_TEST_URL = "http://cp.cloudflare.com/generate_204";
 
+const WHITELIST_GROUPS = new Set<string>([
+    PROXY_GROUPS.AD_BLOCK,
+    PROXY_GROUPS.PRIVACY,
+    PROXY_GROUPS.OVERSEAS_MEDIA,
+    PROXY_GROUPS.HK_MEDIA,
+    PROXY_GROUPS.TW_MEDIA,
+    PROXY_GROUPS.JP_MEDIA,
+    PROXY_GROUPS.KR_MEDIA,
+    PROXY_GROUPS.DOMESTIC_SERVICES,
+    PROXY_GROUPS.SOCIAL,
+    PROXY_GROUPS.DEVELOPER,
+    PROXY_GROUPS.PRODUCTIVITY,
+    PROXY_GROUPS.DOWNLOAD_STATIC,
+    PROXY_GROUPS.GAME,
+    PROXY_GROUPS.FINANCE,
+    PROXY_GROUPS.ZJU,
+]);
+
 /**
  * 为每个地区生成对应的代理组配置。
  * @param input - 构建地区代理组所需的输入参数
@@ -160,6 +178,7 @@ export function buildCountryProxyGroups({
 }
 
 export function buildProxyGroups({
+    routingType,
     landing,
     regexFilter,
     fallbackEnabled,
@@ -191,6 +210,10 @@ export function buildProxyGroups({
         PROXY_GROUPS.MANUAL
     );
     const rejectGroupProxies = [BUILTIN_REJECT, BUILTIN_REJECT_DROP, BUILTIN_DIRECT];
+    const automaticCandidates =
+        routingType === "blacklist" && regexFilter
+            ? { "include-all": true, proxies: [BUILTIN_REJECT] }
+            : { proxies: defaultFallback };
     const buildRegionalMediaProxies = (countries: string[]): string[] => {
         const regionalFallback = countries
             .map((country) => `${country}${NODE_SUFFIX}`)
@@ -336,7 +359,7 @@ export function buildProxyGroups({
             icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Auto.png`,
             type: "url-test",
             url: PROXY_TEST_URL,
-            proxies: defaultFallback,
+            ...automaticCandidates,
             interval: 60,
             tolerance: 20,
         },
@@ -346,7 +369,7 @@ export function buildProxyGroups({
                   icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Available_1.png`,
                   type: "fallback",
                   url: PROXY_TEST_URL,
-                  proxies: defaultFallback,
+                  ...automaticCandidates,
                   interval: 60,
                   tolerance: 20,
               }
@@ -367,5 +390,7 @@ export function buildProxyGroups({
         ...countryProxyGroups,
     ];
 
-    return groups.filter(isNotNull);
+    return groups
+        .filter(isNotNull)
+        .filter((group) => routingType === "whitelist" || !WHITELIST_GROUPS.has(group.name));
 }

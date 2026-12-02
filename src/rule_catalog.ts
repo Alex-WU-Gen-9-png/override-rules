@@ -9,6 +9,7 @@ export type RuleStage =
     | "hardDirect"
     | "guard"
     | "ai"
+    | "blacklist"
     | "overseasMedia"
     | "hkMedia"
     | "twMedia"
@@ -148,7 +149,6 @@ function blackmatrixItem(
 }
 
 export const ruleCatalog: RuleCatalogItem[] = [
-    catalogItem("ZJUInternal", selfClassical("ZJUInternal"), BUILTIN_DIRECT, "hardDirect"),
     catalogItem("ZJU", selfClassical("ZJU"), PROXY_GROUPS.ZJU, "hardDirect"),
     blackmatrixItem("Lan", "Lan", BUILTIN_DIRECT, "hardDirect"),
 
@@ -191,6 +191,13 @@ export const ruleCatalog: RuleCatalogItem[] = [
     blackmatrixItem("Claude", "Claude", PROXY_GROUPS.AI_SERVICE, "ai"),
     blackmatrixItem("Copilot", "Copilot", PROXY_GROUPS.AI_SERVICE, "ai"),
     blackmatrixItem("Civitai", "Civitai", PROXY_GROUPS.AI_SERVICE, "ai"),
+    sukkaClassical("ChatGPTVoice", "ip", "ai", PROXY_GROUPS.AI_SERVICE, "blacklist"),
+    catalogItem(
+        "AIAdditional",
+        selfClassical("AIAdditional"),
+        PROXY_GROUPS.AI_SERVICE,
+        "blacklist"
+    ),
 
     sukkaClassical("StreamUS", "non_ip", "stream_us", PROXY_GROUPS.OVERSEAS_MEDIA, "overseasMedia"),
     sukkaClassical("StreamUSIP", "ip", "stream_us", PROXY_GROUPS.OVERSEAS_MEDIA, "overseasMedia"),

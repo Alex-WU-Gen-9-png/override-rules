@@ -6,8 +6,8 @@ export interface ScriptArgs {
     fallback?: string;
     landing?: string;
     ipv6?: string;
-    ipv6interface?: string;
-    ipv6_interface?: string;
+    dnsipv6?: string;
+    dns_ipv6?: string;
     full?: string;
     keepalive?: string;
     fakeip?: string;
@@ -40,7 +40,7 @@ export interface FeatureFlags {
     fallbackEnabled: boolean;
     landing: boolean;
     ipv6Enabled: boolean;
-    ipv6InterfaceName: string;
+    dnsIPv6Enabled: boolean;
     fullConfig: boolean;
     keepAliveEnabled: boolean;
     fakeIPEnabled: boolean;
@@ -153,8 +153,8 @@ export interface DnsConfig {
     "enhanced-mode": "redir-host" | "fake-ip";
     "default-nameserver": string[];
     nameserver: string[];
-    fallback: string[];
-    "proxy-server-nameserver": string[];
+    fallback?: string[];
+    "proxy-server-nameserver"?: string[];
     "nameserver-policy"?: Record<string, string | string[]>;
     "fake-ip-filter"?: string[];
     "fake-ip-range"?: string;
@@ -261,6 +261,7 @@ export interface BuildCountryProxyGroupsInput {
 }
 
 export interface BuildProxyGroupsInput {
+    routingType: RoutingType;
     landing: boolean;
     regexFilter: boolean;
     fallbackEnabled: boolean;

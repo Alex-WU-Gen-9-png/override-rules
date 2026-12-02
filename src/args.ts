@@ -7,8 +7,8 @@ export const FEATURE_FLAG_DEFAULTS = {
     countrySelect: true,
     fallbackEnabled: false,
     landing: false,
-    ipv6Enabled: false,
-    ipv6InterfaceName: "",
+    ipv6Enabled: true,
+    dnsIPv6Enabled: true,
     fullConfig: false,
     keepAliveEnabled: false,
     fakeIPEnabled: true,
@@ -99,26 +99,30 @@ function resolveInboundBindAddress(value: unknown, dnsListen: string): string {
  * @returns 经过解析和类型转换后的功能开关集合 `FeatureFlags`
  */
 export function buildFeatureFlags(args: ScriptArgs): FeatureFlags {
+    const routingType = parseRoutingType(args.type, FEATURE_FLAG_DEFAULTS.routingType);
     const dnsListen = parseNonEmptyTrimmedString(
         args.dnslisten ?? args.dns_listen,
         FEATURE_FLAG_DEFAULTS.dnsListen
     );
 
     return {
-        routingType: parseRoutingType(args.type, FEATURE_FLAG_DEFAULTS.routingType),
+        routingType,
         loadBalance: parseBool(args.loadbalance, FEATURE_FLAG_DEFAULTS.loadBalance),
         countrySelect: parseBool(args.countryselect, FEATURE_FLAG_DEFAULTS.countrySelect),
         fallbackEnabled: parseBool(args.fallback, FEATURE_FLAG_DEFAULTS.fallbackEnabled),
         landing: parseBool(args.landing, FEATURE_FLAG_DEFAULTS.landing),
         ipv6Enabled: parseBool(args.ipv6, FEATURE_FLAG_DEFAULTS.ipv6Enabled),
-        ipv6InterfaceName: parseTrimmedString(
-            args.ipv6interface ?? args.ipv6_interface,
-            FEATURE_FLAG_DEFAULTS.ipv6InterfaceName
+        dnsIPv6Enabled: parseBool(
+            args.dnsipv6 ?? args.dns_ipv6,
+            FEATURE_FLAG_DEFAULTS.dnsIPv6Enabled
         ),
         fullConfig: parseBool(args.full, FEATURE_FLAG_DEFAULTS.fullConfig),
         keepAliveEnabled: parseBool(args.keepalive, FEATURE_FLAG_DEFAULTS.keepAliveEnabled),
         fakeIPEnabled: parseBool(args.fakeip, FEATURE_FLAG_DEFAULTS.fakeIPEnabled),
-        quicEnabled: parseBool(args.quic, FEATURE_FLAG_DEFAULTS.quicEnabled),
+        quicEnabled: parseBool(
+            args.quic,
+            routingType === "blacklist" || FEATURE_FLAG_DEFAULTS.quicEnabled
+        ),
         webRTCEnabled: parseBool(args.webrtc, FEATURE_FLAG_DEFAULTS.webRTCEnabled),
         regexFilter: parseBool(args.regex, FEATURE_FLAG_DEFAULTS.regexFilter),
         tunEnabled: parseBool(args.tun, FEATURE_FLAG_DEFAULTS.tunEnabled),

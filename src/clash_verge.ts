@@ -1,12 +1,16 @@
-import { applyIPv6NodeOptions } from "./ipv6_nodes";
+import { getIPv6TunExclusions } from "./ipv6_nodes";
 import { CLASH_VERGE_RULES } from "./clash_verge_rules";
-import { BUILTIN_DIRECT } from "./constants";
-import type { ClashConfig, ProxyGroup, ProxyNode } from "./types";
+import { BUILTIN_DIRECT, BUILTIN_REJECT, GEOX_URL, PROXY_GROUPS } from "./constants";
+import { snifferConfig } from "./dns";
+import { buildRules } from "./rules";
+import { getBlacklistRuleProviders } from "./rule_providers";
+import type { ClashConfig, DnsConfig, FeatureFlags, ProxyGroup, ProxyNode } from "./types";
 
 const PROXY_TEST_URL = "http://www.gstatic.com/generate_204";
+const DEFAULT_PROXY = "Default Proxy";
 
 const GROUP_NAMES = [
-    "Default Proxy",
+    DEFAULT_PROXY,
     "Auto",
     "Express",
     "Google",
@@ -62,10 +66,9 @@ function fallbackGroup(name: string, proxies: string[], interval: number): Proxy
     };
 }
 
-function buildGroups(proxies: ProxyNode[]): ProxyGroup[] {
+function buildGroups(proxies: ProxyNode[], blacklist: boolean): ProxyGroup[] {
     const nodeNames = proxies.map((proxy) => proxy.name).filter(Boolean);
     const nodeSet = new Set(nodeNames);
-    const isGroupName = (value: string): boolean => GROUP_NAMES.includes(value);
     const matchingNodes = (pattern: RegExp): string[] =>
         nodeNames.filter((name) => pattern.test(name));
     const captainNodes = matchingNodes(/^(?:新加坡|台湾)-Captain-独享$/i).concat(
@@ -88,13 +91,16 @@ function buildGroups(proxies: ProxyNode[]): ProxyGroup[] {
     const expressNodes = matchingNodes(/^Balancer-B1-\d+$/).concat(usXNodes);
     const senseNodes = matchingNodes(/2SLAI/i);
 
-    const usable = (values: string[]): string[] =>
-        unique(values).filter(
-            (value) => value === BUILTIN_DIRECT || nodeSet.has(value) || isGroupName(value)
-        );
-
     const groups: ProxyGroup[] = [
-        urlTestGroup("Auto", autoNodes, 180),
+        urlTestGroup(
+            "Auto",
+            blacklist && autoNodes.length === 0
+                ? nodeNames.length > 0
+                    ? nodeNames
+                    : [BUILTIN_REJECT]
+                : autoNodes,
+            180
+        ),
         urlTestGroup("Express", expressNodes, 300),
         urlTestGroup("US", usXNodes, 300),
         urlTestGroup("TW", twXNodes, 300),
@@ -102,8 +108,16 @@ function buildGroups(proxies: ProxyNode[]): ProxyGroup[] {
         fallbackGroup("US Fixed IP", usFixedNodes, 120),
         fallbackGroup("TW Fixed IP", twFixedNodes, 120),
         fallbackGroup("JP Fixed IP", jpFixedNodes, 120),
+    ].filter((group) => !blacklist || group.proxies?.[0] !== BUILTIN_DIRECT);
+    const availableNames = new Set(blacklist ? groups.map(({ name }) => name) : GROUP_NAMES);
+    const usable = (values: string[]): string[] =>
+        unique(values).filter(
+            (value) => value === BUILTIN_DIRECT || nodeSet.has(value) || availableNames.has(value)
+        );
+
+    groups.push(
         selectGroup(
-            "Default Proxy",
+            DEFAULT_PROXY,
             usable([
                 "Auto",
                 "Express",
@@ -122,7 +136,20 @@ function buildGroups(proxies: ProxyNode[]): ProxyGroup[] {
                 ...jpXNodes,
                 ...captainNodes,
             ])
-        ),
+        )
+    );
+    if (blacklist) {
+        groups.push(
+            selectGroup(PROXY_GROUPS.AI_SERVICE, [
+                ...usable(["US Fixed IP", "TW Fixed IP", "JP Fixed IP"]),
+                DEFAULT_PROXY,
+                ...usable(["US", "TW", "JP", ...captainNodes]),
+            ])
+        );
+        return groups;
+    }
+
+    groups.push(
         selectGroup(
             "Google",
             usable([
@@ -174,7 +201,7 @@ function buildGroups(proxies: ProxyNode[]): ProxyGroup[] {
         selectGroup(
             "SpaceX",
             usable([
-                "Default Proxy",
+                DEFAULT_PROXY,
                 "US Fixed IP",
                 "TW Fixed IP",
                 "JP Fixed IP",
@@ -189,17 +216,18 @@ function buildGroups(proxies: ProxyNode[]): ProxyGroup[] {
             ])
         ),
         selectGroup("Download", usable([...usXNodes, BUILTIN_DIRECT, ...captainNodes])),
-        selectGroup("SenseCore Cluster", senseNodes),
-    ];
+        selectGroup("SenseCore Cluster", senseNodes)
+    );
 
     return groups;
 }
 
-const CLASH_VERGE_DNS = {
+const CLASH_VERGE_DNS: Omit<DnsConfig, "ipv6"> = {
     enable: true,
-    ipv6: true,
-    "enhanced-mode": "fake-ip" as const,
+    "prefer-h3": false,
+    "enhanced-mode": "fake-ip",
     "fake-ip-range": "198.18.0.1/16",
+    "fake-ip-range6": "fd88:413:626:821::/64",
     listen: "0.0.0.0:23453",
     "default-nameserver": ["119.29.29.29", "114.114.114.114", "223.5.5.5"],
     nameserver: [
@@ -228,35 +256,53 @@ const CLASH_VERGE_DNS = {
     },
 };
 
-export function buildClashVergeConfig(config: ClashConfig): ClashConfig {
-    const { proxies, routeExcludeAddress } = applyIPv6NodeOptions({
-        proxies: config.proxies,
-        ipv6InterfaceName: "",
-    });
-    const groups = buildGroups(proxies ?? []);
+export function buildClashVergeConfig(
+    config: ClashConfig,
+    {
+        routingType,
+        quicEnabled,
+        ipv6Enabled,
+        dnsIPv6Enabled,
+    }: Pick<FeatureFlags, "routingType" | "quicEnabled" | "ipv6Enabled" | "dnsIPv6Enabled">
+): ClashConfig {
+    const blacklist = routingType === "blacklist";
+    const dns = { ...CLASH_VERGE_DNS, ipv6: dnsIPv6Enabled };
+    const rules = blacklist
+        ? buildRules({
+              routingType,
+              quicEnabled,
+              webRTCEnabled: false,
+              blacklistProxyTarget: DEFAULT_PROXY,
+          })
+        : [...CLASH_VERGE_RULES];
 
     return {
         ...config,
-        proxies,
         mode: "rule",
-        ipv6: true,
+        ipv6: ipv6Enabled,
         "allow-lan": false,
         "log-level": "warning",
         "unified-delay": true,
-        profile: { ...(config.profile ?? {}), "store-selected": true },
-        dns: CLASH_VERGE_DNS as unknown as ClashConfig["dns"],
+        profile: { ...(config.profile ?? {}), "store-selected": true, "store-fake-ip": true },
+        dns,
         tun: {
             enable: true,
             stack: "gvisor",
             device: "Mihomo_Tun",
-            "route-exclude-address": routeExcludeAddress,
+            "route-exclude-address": getIPv6TunExclusions(config.proxies),
             "dns-hijack": ["any:53"],
             mtu: 1420,
             "auto-route": true,
             "strict-route": false,
             "auto-detect-interface": true,
         },
-        "proxy-groups": groups,
-        rules: [...CLASH_VERGE_RULES],
+        "proxy-groups": buildGroups(config.proxies ?? [], blacklist),
+        ...(blacklist && {
+            "rule-providers": getBlacklistRuleProviders(rules, dns),
+            sniffer: snifferConfig,
+            "geodata-mode": true,
+            "geox-url": GEOX_URL,
+        }),
+        rules,
     };
 }

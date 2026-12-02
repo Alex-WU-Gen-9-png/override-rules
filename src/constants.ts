@@ -8,6 +8,13 @@ export const BUILTIN_DIRECT = "DIRECT";
 export const BUILTIN_REJECT = "REJECT";
 export const BUILTIN_REJECT_DROP = "REJECT-DROP";
 
+export const GEOX_URL = {
+    geoip: `${CDN_URL}/gh/Loyalsoldier/v2ray-rules-dat@release/geoip.dat`,
+    geosite: `${CDN_URL}/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat`,
+    mmdb: `${CDN_URL}/gh/Loyalsoldier/geoip@release/Country.mmdb`,
+    asn: `${CDN_URL}/gh/Loyalsoldier/geoip@release/GeoLite2-ASN.mmdb`,
+};
+
 export const PROXY_GROUPS = {
     SELECT: "选择代理",
     MANUAL: "手动选择",

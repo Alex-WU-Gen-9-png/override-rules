@@ -1,7 +1,8 @@
 import type { DnsConfig, SnifferConfig } from "./types";
 
 const INTERNAL_DNS_SERVERS = ["10.10.0.21", "10.10.2.21"] as const;
-const ZJU_DNS_POLICY_RULE_SETS = ["rule-set:ZJU"];
+// 学术资源仍按 ZJU 分流，但只有校内域名强制使用校内 DNS 和真实地址。
+const ZJU_CAMPUS_DOMAINS = ["+.zju.edu.cn", "+.zju6.edu.cn"];
 const WECHAT_QQ_DNS_POLICY_RULE_SETS = ["rule-set:Tencent", "rule-set:WeChat"];
 
 const LOCAL_DOMAIN_FAKE_IP_FILTER = [
@@ -45,13 +46,13 @@ const NTP_FAKE_IP_FILTER = [
 
 /**
  * 基础 fake-ip 过滤域名列表。
- * 这些域名不会被 fake-ip 机制代理。
+ * 这些域名返回真实 DNS 结果，出站仍由路由规则决定。
  */
 const BASE_FAKE_IP_FILTER = [
     "geosite:cn",
     "geosite:private",
     "geosite:connectivity-check",
-    ...ZJU_DNS_POLICY_RULE_SETS,
+    ...ZJU_CAMPUS_DOMAINS,
     ...LOCAL_DOMAIN_FAKE_IP_FILTER,
     ...NTP_FAKE_IP_FILTER,
     "Mijia Cloud",
@@ -88,7 +89,7 @@ export const snifferConfig: SnifferConfig = {
  */
 interface BuildDnsConfigInput {
     mode: "redir-host" | "fake-ip";
-    ipv6Enabled: boolean;
+    dnsIPv6Enabled: boolean;
     lanEnabled: boolean;
     dnsListen: string;
     fakeIpFilter?: string[];
@@ -103,7 +104,7 @@ interface BuildDnsConfigInput {
  */
 function buildDnsConfig({
     mode,
-    ipv6Enabled,
+    dnsIPv6Enabled,
     lanEnabled,
     dnsListen,
     fakeIpFilter,
@@ -111,7 +112,7 @@ function buildDnsConfig({
     const config: DnsConfig = {
         enable: true,
         ...(lanEnabled ? { listen: dnsListen } : {}),
-        ipv6: ipv6Enabled,
+        ipv6: dnsIPv6Enabled,
         // Mihomo docs explicitly discourage combining prefer-h3 with respect-rules.
         "prefer-h3": false,
         "respect-rules": true,
@@ -121,10 +122,12 @@ function buildDnsConfig({
         nameserver: ["tcp://1.1.1.1:53", "tcp://8.8.8.8:53"],
         fallback: ["tcp://1.0.0.1:53", "tcp://8.8.4.4:53", "tls://1.1.1.1:853"],
         "nameserver-policy": {
-            "+.zju.edu.cn": [...INTERNAL_DNS_SERVERS],
+            ...Object.fromEntries(
+                ZJU_CAMPUS_DOMAINS.map((domain) => [domain, [...INTERNAL_DNS_SERVERS]])
+            ),
             "geosite:cn": [...INTERNAL_DNS_SERVERS],
             ...Object.fromEntries(
-                [...ZJU_DNS_POLICY_RULE_SETS, ...WECHAT_QQ_DNS_POLICY_RULE_SETS].map((ruleSet) => [
+                WECHAT_QQ_DNS_POLICY_RULE_SETS.map((ruleSet) => [
                     ruleSet,
                     [...INTERNAL_DNS_SERVERS],
                 ])
@@ -146,7 +149,7 @@ function buildDnsConfig({
  */
 export interface BuildDnsInput {
     fakeIPEnabled: boolean;
-    ipv6Enabled: boolean;
+    dnsIPv6Enabled: boolean;
     lanEnabled: boolean;
     dnsListen: string;
 }
@@ -159,18 +162,18 @@ export interface BuildDnsInput {
  */
 export function buildDns({
     fakeIPEnabled,
-    ipv6Enabled,
+    dnsIPv6Enabled,
     lanEnabled,
     dnsListen,
 }: BuildDnsInput): DnsConfig {
     if (fakeIPEnabled) {
         return buildDnsConfig({
             mode: "fake-ip",
-            ipv6Enabled,
+            dnsIPv6Enabled,
             lanEnabled,
             dnsListen,
             fakeIpFilter: BASE_FAKE_IP_FILTER,
         });
     }
-    return buildDnsConfig({ mode: "redir-host", ipv6Enabled, lanEnabled, dnsListen });
+    return buildDnsConfig({ mode: "redir-host", dnsIPv6Enabled, lanEnabled, dnsListen });
 }

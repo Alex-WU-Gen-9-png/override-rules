@@ -3,15 +3,16 @@
  * MIHOMO_BIN=/absolute/path/to/mihomo node --import tsx --test scripts/tests/domestic-routing.test.ts
  *
  * Uses the complete generated rule lists with deterministic GeoIP/GeoSite and
- * inline provider fixtures. All listeners, DNS answers and destinations are
- * loopback; TUN, transparent listeners, downloads and Geo updates are disabled.
+ * local provider fixtures. All listeners, DNS answers and destinations are
+ * loopback; TUN, transparent listeners, external downloads and Geo updates are disabled.
  * No system proxy, routes, existing core or server configuration are changed.
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import dgram from "node:dgram";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import net from "node:net";
 import os from "node:os";
@@ -28,19 +29,24 @@ import type { RoutingType } from "../../src/types";
 const coreBinary = process.env.MIHOMO_BIN;
 const cnIP = "127.0.0.1";
 const foreignIP = "127.0.0.2";
+const voiceIP = "127.0.0.253";
 const unlistedCN = "unlisted-domestic.fixture.invalid";
 const unlistedForeign = "unlisted-overseas.fixture.invalid";
 const geoDomains: Record<string, string> = {
     cn: "listed-domestic.fixture.invalid",
+    "category-ai-cn": "domestic-ai.fixture.invalid",
     "category-ai-!cn": "ai.fixture.invalid",
     youtube: "media.fixture.invalid",
     github: "developer.fixture.invalid",
     gfw: "gfw.fixture.invalid",
+    telegram: "telegram.fixture.invalid",
 };
 const providerDomains: Record<string, string> = {
+    AppleIntelligence: "apple-ai.fixture.invalid",
     SukkaAI: "provider-ai.fixture.invalid",
     StreamUS: "provider-media.fixture.invalid",
     StaticResources: "provider-cdn.fixture.invalid",
+    Steam: "steam.fixture.invalid",
 };
 
 // Minimal encoding of the official component/geodata/router/config.proto.
@@ -103,23 +109,57 @@ async function writeGeoFixtures(directory: string, rules: string[]): Promise<voi
                 ? [bytesField(3, Buffer.concat([bytesField(1, attribute), numberField(2, 1)]))]
                 : []),
         ]);
-        return bytesField(1, Buffer.concat([bytesField(1, name), bytesField(2, domain)]));
+        // Broad lists deliberately overlap specific AI and domestic classifications.
+        const overlaps =
+            name === "cn"
+                ? [
+                      geoDomains["category-ai-!cn"],
+                      geoDomains.youtube,
+                      providerDomains.AppleIntelligence,
+                      providerDomains.StaticResources,
+                      providerDomains.Steam,
+                  ]
+                : name === "gfw"
+                  ? [geoDomains.cn, geoDomains["category-ai-!cn"], geoDomains["category-ai-cn"]]
+                  : name === "category-ai-!cn"
+                    ? [geoDomains["category-ai-cn"]]
+                    : [];
+        return bytesField(
+            1,
+            Buffer.concat([
+                bytesField(1, name),
+                bytesField(2, domain),
+                ...overlaps.map((value) =>
+                    bytesField(2, Buffer.concat([numberField(1, 3), bytesField(2, value)]))
+                ),
+            ])
+        );
     });
     await writeFile(path.join(directory, "geosite.dat"), Buffer.concat(sites));
 }
 
-function inlineProviders(): Record<string, object> {
+function fixtureProviders(port: number, routingType: RoutingType): Record<string, object> {
     return Object.fromEntries(
-        ruleCatalog.map(({ name, provider }) => {
-            const domain = providerDomains[name] ?? `${name}.unused-provider.fixture.invalid`;
-            const payload =
-                provider.behavior === "classical"
-                    ? [`DOMAIN,${domain}`]
-                    : provider.behavior === "domain"
-                      ? [domain]
-                      : ["192.0.2.254/32"];
-            return [name, { type: "inline", behavior: provider.behavior, payload }];
-        })
+        ruleCatalog
+            .filter(({ stage }) => routingType === "blacklist" || stage !== "blacklist")
+            .map(({ name, provider }) => {
+                if (name === "AIAdditional") {
+                    return [
+                        name,
+                        { ...provider, url: `http://127.0.0.1:${port}/ruleset/AIAdditional.list` },
+                    ];
+                }
+                const domain = providerDomains[name] ?? `${name}.unused-provider.fixture.invalid`;
+                const payload =
+                    name === "ChatGPTVoice"
+                        ? [`IP-CIDR,${voiceIP}/32,no-resolve`]
+                        : provider.behavior === "classical"
+                          ? [`DOMAIN,${domain}`]
+                          : provider.behavior === "domain"
+                            ? [domain]
+                            : ["192.0.2.254/32"];
+                return [name, { type: "inline", behavior: provider.behavior, payload }];
+            })
     );
 }
 
@@ -202,8 +242,16 @@ async function freeUDPPort(): Promise<number> {
 }
 
 async function startHTTPFixture(): Promise<{ server: http.Server; port: number }> {
+    const aiAdditionalRules = await readFile(
+        new URL("../../ruleset/AIAdditional.list", import.meta.url),
+        "utf8"
+    );
     for (let port = 8080; port <= 8880; port++) {
-        const server = http.createServer((_request, response) => response.end("local fixture"));
+        const server = http.createServer((request, response) => {
+            response.end(
+                request.url === "/ruleset/AIAdditional.list" ? aiAdditionalRules : "local fixture"
+            );
+        });
         try {
             await new Promise<void>((resolve, reject) => {
                 server.once("error", reject);
@@ -275,6 +323,30 @@ async function sendSniffedHTTP(
     }
 }
 
+async function sendVoiceUDP(socksPort: number, check: () => Promise<void>): Promise<void> {
+    const packet = dgram.createSocket("udp4");
+    packet.bind(0, "127.0.0.1");
+    await once(packet, "listening");
+    const control = net.createConnection({ host: "127.0.0.1", port: socksPort });
+    control.setTimeout(3000, () => control.destroy(new Error("SOCKS UDP fixture timed out")));
+    try {
+        await once(control, "connect");
+        control.write(Buffer.from([5, 1, 0]));
+        assert.deepEqual(await readBytes(control, 2), Buffer.from([5, 0]));
+        control.write(Buffer.from([5, 3, 0, 1, 0, 0, 0, 0, 0, 0]));
+        const response = await readBytes(control, 10);
+        assert.deepEqual(response.subarray(0, 4), Buffer.from([5, 0, 0, 1]));
+        const relayPort = response.readUInt16BE(8);
+        const target = Buffer.from([0, 0, 0, 1, ...voiceIP.split(".").map(Number), 0, 0, 0]);
+        target.writeUInt16BE(3478, 8);
+        packet.send(target, relayPort, "127.0.0.1");
+        await check();
+    } finally {
+        control.destroy();
+        packet.close();
+    }
+}
+
 async function waitFor(predicate: () => boolean, context: () => string): Promise<void> {
     const deadline = Date.now() + 5000;
     while (!predicate()) {
@@ -319,22 +391,16 @@ test(
                         });
                         const domesticTarget =
                             routingType === "whitelist" ? PROXY_GROUPS.DOMESTIC_SERVICES : "DIRECT";
+                        const whitelist = routingType === "whitelist";
                         const fallback = `GEOIP,cn,${domesticTarget}`;
-                        assert.equal(
-                            fixedRules.at(-2),
-                            fallback,
-                            "resolving CN fallback must follow all explicit categories"
-                        );
+                        if (whitelist) assert.equal(fixedRules.at(-2), fallback);
                         assert.equal(
                             fixedRules.at(-1),
                             `MATCH,${routingType === "whitelist" ? PROXY_GROUPS.SELECT : "DIRECT"}`
                         );
-                        const originalRules = fixedRules.filter((rule) => rule !== fallback);
-                        assert.equal(
-                            originalRules.length,
-                            fixedRules.length - 1,
-                            "negative control removes exactly the new fallback"
-                        );
+                        const originalRules = whitelist
+                            ? fixedRules.filter((rule) => rule !== fallback)
+                            : fixedRules;
                         const home = path.join(directory, routingType);
                         await mkdir(home);
                         await writeGeoFixtures(home, fixedRules);
@@ -354,6 +420,14 @@ test(
                             tun: { enable: false },
                             profile: { "store-selected": false, "store-fake-ip": false },
                             sniffer: snifferConfig,
+                            proxies: [
+                                {
+                                    name: "TCP only",
+                                    type: "http",
+                                    server: "127.0.0.1",
+                                    port: fixture.port,
+                                },
+                            ],
                             dns: {
                                 enable: true,
                                 listen: `127.0.0.1:${coreDNSPort}`,
@@ -367,7 +441,7 @@ test(
                             "proxy-groups": Object.values(PROXY_GROUPS)
                                 .filter((name) => name !== "GLOBAL")
                                 .map((name) => ({ name, type: "select", proxies: ["DIRECT"] })),
-                            "rule-providers": inlineProviders(),
+                            "rule-providers": fixtureProviders(fixture.port, routingType),
                             rules: originalRules,
                         };
                         const configPath = path.join(home, "config.yaml");
@@ -388,6 +462,12 @@ test(
                                 () => /SOCKS proxy listening/.test(logs),
                                 () => logs
                             );
+                            if (!whitelist) {
+                                await waitFor(
+                                    () => existsSync(path.join(home, "ruleset/AIAdditional.list")),
+                                    () => logs
+                                );
+                            }
                             async function checkRoute(
                                 domain: string,
                                 rule: string,
@@ -411,23 +491,21 @@ test(
                                     /\[Sniffer\].*replace domain/,
                                     `HTTP destination must actually be overridden: ${observed}`
                                 );
+                                const loggedRule = JSON.stringify(rule).slice(1, -1);
                                 assert.ok(
-                                    observed.includes(`match ${rule} using ${target}`) ||
-                                        observed.includes(`dial ${target} (match ${rule}/`),
+                                    observed.includes(`match ${loggedRule} using ${target}`) ||
+                                        observed.includes(`dial ${target} (match ${loggedRule}/`),
                                     `Expected ${rule} → ${target}, observed:\n${observed}`
                                 );
                                 return observed;
                             }
-                            await modeTest.test(
-                                "negative control: removed fallback reaches MATCH after HTTP sniffing",
-                                async () => {
-                                    const target =
-                                        routingType === "whitelist"
-                                            ? PROXY_GROUPS.SELECT
-                                            : "DIRECT";
-                                    await checkRoute(unlistedCN, "Match", target);
-                                }
-                            );
+                            if (whitelist)
+                                await modeTest.test(
+                                    "negative control: removed fallback reaches MATCH after HTTP sniffing",
+                                    async () => {
+                                        await checkRoute(unlistedCN, "Match", PROXY_GROUPS.SELECT);
+                                    }
+                                );
                             await modeTest.test(
                                 "SIGHUP reloads the same core process from the saved config",
                                 async () => {
@@ -445,14 +523,18 @@ test(
                                     );
                                     assert.equal(child.pid, pid);
                                     assert.equal(child.exitCode, null);
-                                    await checkRoute(unlistedCN, "GeoIP(cn)", domesticTarget);
+                                    await checkRoute(
+                                        unlistedCN,
+                                        whitelist ? "GeoIP(cn)" : "Match",
+                                        domesticTarget
+                                    );
                                 }
                             );
                             const cases = [
                                 [
-                                    "unlisted CN → resolving fallback",
+                                    "unlisted CN → mode fallback",
                                     unlistedCN,
-                                    "GeoIP(cn)",
+                                    whitelist ? "GeoIP(cn)" : "Match",
                                     domesticTarget,
                                 ],
                                 [
@@ -462,7 +544,7 @@ test(
                                     routingType === "whitelist" ? PROXY_GROUPS.SELECT : "DIRECT",
                                 ],
                                 [
-                                    "listed domestic → early domain classification",
+                                    "listed domestic → domain fallback",
                                     geoDomains.cn,
                                     "GeoSite(cn)",
                                     domesticTarget,
@@ -474,10 +556,10 @@ test(
                                     PROXY_GROUPS.AI_SERVICE,
                                 ],
                                 [
-                                    "media on CN IP retains classification",
+                                    "media on CN IP follows the mode's policy",
                                     geoDomains.youtube,
-                                    "GeoSite(youtube)",
-                                    PROXY_GROUPS.OVERSEAS_MEDIA,
+                                    whitelist ? "GeoSite(youtube)" : "GeoSite(cn)",
+                                    whitelist ? PROXY_GROUPS.OVERSEAS_MEDIA : "DIRECT",
                                 ],
                                 [
                                     "GFW on CN IP precedes resolving fallback",
@@ -486,12 +568,12 @@ test(
                                     PROXY_GROUPS.SELECT,
                                 ],
                                 [
-                                    "CDN provider on CN IP retains classification",
+                                    "CDN provider on CN IP follows the mode's policy",
                                     providerDomains.StaticResources,
-                                    "RuleSet(StaticResources)",
-                                    PROXY_GROUPS.DOWNLOAD_STATIC,
+                                    whitelist ? "RuleSet(StaticResources)" : "GeoSite(cn)",
+                                    whitelist ? PROXY_GROUPS.DOWNLOAD_STATIC : "DIRECT",
                                 ],
-                                ...(routingType === "whitelist"
+                                ...(whitelist
                                     ? [
                                           [
                                               "AI provider on CN IP retains classification",
@@ -506,18 +588,109 @@ test(
                                               PROXY_GROUPS.OVERSEAS_MEDIA,
                                           ],
                                           [
+                                              "Steam overlapping CN domain and IP retains classification",
+                                              providerDomains.Steam,
+                                              "RuleSet(Steam)",
+                                              PROXY_GROUPS.GAME,
+                                          ],
+                                          [
                                               "developer on CN IP retains classification",
                                               geoDomains.github,
                                               "GeoSite(github)",
                                               PROXY_GROUPS.DEVELOPER,
                                           ],
                                       ]
-                                    : []),
+                                    : [
+                                          [
+                                              "domestic AI stays direct even with AI and GFW overlaps",
+                                              geoDomains["category-ai-cn"],
+                                              "GeoSite(category-ai-cn)",
+                                              "DIRECT",
+                                          ],
+                                          [
+                                              "Apple Intelligence beats generic CN domain and IP",
+                                              providerDomains.AppleIntelligence,
+                                              "RuleSet(AppleIntelligence)",
+                                              PROXY_GROUPS.AI_SERVICE,
+                                          ],
+                                          [
+                                              "Telegram domain is covered outside GFW",
+                                              geoDomains.telegram,
+                                              "GeoSite(telegram)",
+                                              PROXY_GROUPS.SELECT,
+                                          ],
+                                          [
+                                              "shared cloud services default to direct",
+                                              "stripe.com",
+                                              "Match",
+                                              "DIRECT",
+                                          ],
+                                          [
+                                              "Copilot shared API follows AI",
+                                              "api.github.com",
+                                              "RuleSet(AIAdditional)",
+                                              PROXY_GROUPS.AI_SERVICE,
+                                          ],
+                                          [
+                                              "ChatGPT login follows the downloaded AI rules",
+                                              "setup.workos.com",
+                                              "RuleSet(AIAdditional)",
+                                              PROXY_GROUPS.AI_SERVICE,
+                                          ],
+                                          [
+                                              "only Copilot hosts match the Azure Web PubSub pattern",
+                                              "production-copilot-host-centralus-02.webpubsub.azure.com",
+                                              "RuleSet(AIAdditional)",
+                                              PROXY_GROUPS.AI_SERVICE,
+                                          ],
+                                          [
+                                              "unrelated Azure Web PubSub stays direct",
+                                              "other.webpubsub.azure.com",
+                                              "Match",
+                                              "DIRECT",
+                                          ],
+                                      ]),
                             ];
                             for (const [name, domain, rule, target] of cases) {
                                 await modeTest.test(name, async () => {
                                     await checkRoute(domain, rule, target);
                                 });
+                            }
+                            if (!whitelist) {
+                                await modeTest.test(
+                                    "ChatGPT Voice does not bypass a TCP-only AI proxy",
+                                    async () => {
+                                        const ai = config["proxy-groups"].find(
+                                            ({ name }) => name === PROXY_GROUPS.AI_SERVICE
+                                        );
+                                        assert.ok(ai);
+                                        ai.proxies = ["TCP only"];
+                                        const start = logs.length;
+                                        await writeFile(configPath, stringify(config));
+                                        assert.ok(child.kill("SIGHUP"));
+                                        await waitFor(
+                                            () =>
+                                                /Initial configuration complete/.test(
+                                                    logs.slice(start)
+                                                ),
+                                            () => logs.slice(start)
+                                        );
+                                        await sendVoiceUDP(socksPort, async () => {
+                                            await waitFor(
+                                                () =>
+                                                    logs
+                                                        .slice(start)
+                                                        .split("\n")
+                                                        .some(
+                                                            (line) =>
+                                                                line.includes(`${voiceIP}:3478`) &&
+                                                                line.includes("REJECT")
+                                                        ),
+                                                () => logs.slice(start)
+                                            );
+                                        });
+                                    }
+                                );
                             }
                         } finally {
                             await stopCore(child);
