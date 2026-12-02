@@ -10,9 +10,9 @@
 
 - 提供 JS 动态覆写脚本，支持通过 URL hash 传入功能参数。
 - 按订阅节点自动识别国家/地区，只生成实际可用的地区策略组。
-- 生成 GUI 可切换的逻辑策略组，覆盖 AI、流媒体、社交、开发、生产力、下载、游戏、金融、广告拦截和隐私防护等场景。
+- 默认使用黑名单模式。海外 AI、已知受限服务走代理，其余流量直连。白名单模式提供按业务切换的策略组。
 - 支持 `load-balance`、`url-test`、手动选择、低倍率节点、链式代理落地节点等代理组模式。
-- 支持完整配置输出、FakeIP/RedirHost、TUN、局域网透明代理辅助配置、IPv6 Only 节点处理、QUIC 和 WebRTC/STUN 策略开关。
+- 支持完整配置输出、FakeIP/RedirHost、TUN、局域网透明代理辅助配置、默认双栈、QUIC 和 WebRTC/STUN 策略开关。
 - 发布流程自动生成 `convert.js`、`convert.min.js`、`yamls/` 和 `manifest.json`，源码分支不直接提交构建产物。
 
 ## 快速使用
@@ -50,13 +50,13 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full
 # 指定 HTTP/SOCKS 入站认证
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&inboundauth=proxy%3Ayour-password
 
-# 黑名单模式：仅代理 AI、受限域名、CDN 和地区媒体规则
+# 黑名单模式（默认）：代理海外 AI 和已知受限服务
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#type=blacklist
 
 # 恢复完整分类分流
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#type=whitelist
 
-# 使用 Clash Verge 风格动态分组；节点从输入订阅实时获取
+# 使用 Clash Verge 动态节点组和默认黑名单
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#profile=clash-verge
 ```
 
@@ -86,18 +86,18 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 
 | 参数 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `profile` | 空 | 传 `clash-verge` 时使用当前配置的动态策略组/规则布局，按输入节点名实时构建。 |
-| `type` | `blacklist` | `blacklist` 仅代理 AI、`GEOSITE,gfw`、CDN 和地区媒体规则，其他流量 `DIRECT`；`whitelist` 恢复完整分类分流。 |
+| `profile` | 空 | `clash-verge` 按订阅节点名称构建 Clash Verge 风格的代理组，使用同一套默认黑名单。搭配 `type=whitelist` 可载入历史 Clash Verge 规则。 |
+| `type` | `blacklist` | `blacklist` 代理海外 AI 和已知受限服务，其余流量 `DIRECT`。`whitelist` 使用完整分类分流。 |
 | `loadbalance` | `false` | 国家/地区节点使用 `load-balance`。优先级高于 `countryselect`。 |
 | `countryselect` | `true` | 国家/地区节点使用手动选择；当 `loadbalance=false&countryselect=false` 时改用 `url-test`。 |
 | `fallback` | `false` | 将国家/地区节点组改为 `fallback`，并移除全局「故障转移」组；`loadbalance=true` 时仍优先使用 `load-balance`。 |
 | `landing` | `false` | 启用落地节点和前置代理组，用于链式代理场景。 |
-| `ipv6` | `false` | 启用 IPv6，并让 DNS 配置允许 IPv6。 |
-| `ipv6interface` / `ipv6_interface` | 空 | 为识别出的 IPv6 Only 节点写入 `interface-name`。 |
+| `ipv6` | `true` | 控制 Mihomo 的顶层 IPv6 支持，可显式关闭。 |
+| `dnsipv6` / `dns_ipv6` | `true` | 独立控制 `dns.ipv6`，决定 DNS 是否返回 AAAA 记录。 |
 | `full` | `false` | 输出完整 Mihomo 配置，适合纯内核启动。 |
 | `keepalive` | `false` | 启用 TCP keep-alive。移动设备无明确需求时不建议开启。 |
 | `fakeip` | `true` | DNS 增强模式使用 `fake-ip`；显式传 `false` 时使用 `redir-host`。 |
-| `quic` | `false` | 允许 UDP 443/QUIC 流量按规则分流；默认会拦截 QUIC。 |
+| `quic` | 黑名单 `true`，白名单 `false` | 是否允许 UDP 443/QUIC 流量按规则分流。 |
 | `webrtc` | `false` | whitelist 模式允许 WebRTC/STUN 按普通规则分流；blacklist 模式不额外代理这些 UDP。 |
 | `regex` | `false` | 国家/地区代理组使用 `include-all` + `filter`，由 Mihomo 运行时筛选节点。 |
 | `tun` | `false` | 启用 TUN 模式，自动配置路由、DNS 劫持和接口探测。 |
@@ -111,11 +111,25 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 | `panelport` | `9999` | MetaXD 面板控制端口，仅在 `full=true` 时生效。 |
 | `panelsecret` | 空 | MetaXD 面板访问密码，仅在 `full=true` 时生效；特殊字符请先 URL Encode。 |
 
-逐服务或逐类别的分流不通过 URL 参数控制。导入后请在 Mihomo WebUI/GUI 中切换对应逻辑策略组，例如将「AI服务」临时改为 `DIRECT`，或将「国内应用」切到某个地区节点。
+导入后可在 Mihomo WebUI/GUI 为「AI服务」选择出口。白名单模式还提供「国内应用」等可切换的业务策略组。
+
+## 默认黑名单
+
+规则按以下顺序匹配。
+
+1. 内网、连接检测、浙大和国内 AI 直连。DeepSeek、通义、国内版 Kimi 等按国内 AI 域名集分流。
+2. 海外 AI 进入「AI服务」。覆盖 OpenAI/ChatGPT/Codex、Claude、Gemini、Copilot、Cursor、Perplexity 等常用服务，并补充 Apple Intelligence、ChatGPT 登录和 ChatGPT Voice 的 UDP 3478。Copilot 的 `api.github.com` 和 ChatGPT 使用的部分验证主机与普通服务共享，整台主机按 AI 优先处理。[海外 AI 域名集](https://github.com/v2fly/domain-list-community/blob/master/data/category-ai-!cn) · [ChatGPT 网络要求](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps) · [GitHub Copilot 端点](https://docs.github.com/en/copilot/reference/copilot-allowlist-reference)
+3. 其余已知国内域名直连。海外 AI 先于国内通用域名集和受限域名集匹配。
+4. `GEOSITE,gfw` 以及 Telegram 域名和 IP 进入通用代理组。CDN、下载和流媒体按具体域名匹配。
+5. 剩余流量经 `MATCH,DIRECT` 使用系统路由。IPv6 可用时可直接使用原生 IPv6。
+
+黑名单按目标分类，每次连接的速度或可达性由实际网络决定。代理出口不支持 UDP 时，已命中代理规则的 UDP 会被拒绝，客户端可按协议能力回落到 TCP。
+
+海外 AI 的补充端点集中在 `ruleset/AIAdditional.list`。客户端通过 `AIAdditional` 规则集从仓库的 `main` 分支下载，每 24 小时尝试刷新。更新该文件即可更新规则内容。
 
 ## 策略组
 
-默认会生成以下逻辑策略组：
+默认黑名单提供「AI服务」「选择代理」及其节点选择组。白名单模式还提供下表中的业务策略组。
 
 | 策略组 | 默认候选 | 用途 |
 | :--- | :--- | :--- |
@@ -140,13 +154,11 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 | `金融加密` | 通用代理候选 | 加密货币、交易所、PayPal、Stripe 等。 |
 | `ZJU` | `DIRECT` 优先 | ZJU 域名、校园服务和 IP 认证学术资源。 |
 
-私网、LAN、路由器、本地发现、连接检测、ZJU 校内 IP 段等硬直连规则直接写入 Mihomo 内置 `DIRECT`，不会再生成可见的「直连」策略组。
+私网、LAN、路由器、本地发现和连接检测使用 Mihomo 内置 `DIRECT`。校内域名、校内 IP 和学术资源统一使用 `ZJU.list`，黑名单模式走 `DIRECT`，白名单模式走「ZJU」策略组。
 
-### 未分类域名的国内 IP 兜底
+### 白名单的国内 IP 兜底
 
-前置国内规则保留 `no-resolve`，先处理已知的国内域名和目标 IP。对尚未命中 AI、媒体、CDN、广告拦截、`GEOSITE,gfw` 等显式规则的域名，脚本会在最终 `MATCH` 前再执行一条允许 DNS 解析的 `GEOIP,cn`。这样即使域名尚未被国内域名库收录，或 HTTP 嗅探/FakeIP 导致分流时没有真实目标 IP，也能在解析为国内 IP 后进入国内策略。
-
-`whitelist` 模式的这条兜底指向「国内应用」（默认 `DIRECT`），`blacklist` 模式直接指向 `DIRECT`。原有 HTTP 嗅探、策略组及显式分类顺序保持不变。若 DNS 解析失败或目标 IP 未被 GeoIP 数据库识别为 CN，则继续使用原来的最终 `MATCH`；被显式代理规则命中的域名仍按其分类处理。
+白名单模式先匹配各业务分类，再匹配 `GEOSITE,cn`、`GEOSITE,gfw` 和可触发 DNS 解析的 `GEOIP,cn`。国内 IP 兜底命中「国内应用」，剩余流量进入「选择代理」。
 
 ## 链式代理
 
@@ -173,9 +185,7 @@ proxies:
 
 ## IPv6、TUN 与 LAN
 
-IPv6 Only 节点会根据节点名称、IPv6 字面量地址，以及带有 `v6`/`ipv6` 特征的 DDNS 域名自动识别。识别后会补充 `ip-version: ipv6`；如果传入 `ipv6interface` 或 `ipv6_interface`，还会写入 `interface-name`。
-
-只有 IPv6 字面量地址会以 `/128` 合并进 TUN 的 `route-exclude-address`。DDNS 域名不会写入该列表，避免被 Mihomo 当作 CIDR 解析失败。
+IPv6 和 DNS AAAA 查询默认开启，TUN 自动探测出口接口。脚本保留订阅节点自带的出站设置，旧的 `ipv6interface` 参数已停用。节点使用 IPv6 字面量地址时，其 `/128` 仍会加入 TUN 路由排除列表。
 
 `full=true` 会保留 `allow-lan: true`，以免影响路由器透明代理入站；但 HTTP/SOCKS 的 `bind-address` 默认不再使用 `*`。如果传入 `dnslisten=192.168.50.42:53`，脚本会默认把 `bind-address` 推导为 `192.168.50.42`；如果 `dnslisten` 仍是 `0.0.0.0:53` 这类泛监听地址，则回退为 `127.0.0.1`。
 
@@ -196,7 +206,11 @@ secret: your-panel-secret
 
 ## DNS 策略
 
-默认 DNS 使用内网 DNS `10.10.0.21`，并以 `10.10.2.21` 作为备用地址。`geosite:cn`、ZJU、腾讯和微信相关域名会在 `nameserver-policy` 中使用这组 DNS，不再依赖运行环境的 `system` DNS。`geosite:cn` 与 `rule-set:ZJU` 同时加入 `fake-ip-filter`，国内和 ZJU 相关域名保留真实地址，便于命中对应规则并避免校园网、学术资源和 IP 认证场景被 FakeIP 影响。
+默认 DNS 使用内网 DNS `10.10.0.21`、`10.10.2.21` 解析节点和默认 DNS 服务地址。`nameserver-policy` 将 `zju.edu.cn`、`zju6.edu.cn`（含根域和子域）、`geosite:cn`、腾讯和微信相关域名交给这组 DNS。两个浙大校内域名与 `geosite:cn` 加入 `fake-ip-filter`，返回真实地址。
+
+不再将整个 `rule-set:ZJU` 绑定到校内 DNS 或加入 FakeIP 过滤。该规则集包含校外学术资源；它们继续按 ZJU 路由规则分流，DNS 则按其他匹配策略或默认上游处理，若同时属于 `geosite:cn` 仍使用校内 DNS。DNS 范围与 ZJU 出站策略组独立。
+
+`ipv6` 和 `dnsipv6` 分别控制内核 IPv6 和 DNS AAAA 查询。需要保留 IPv6 出站并关闭 AAAA 查询时可使用 `#dnsipv6=false`。
 
 微信、QQ 与腾讯相关域名复用上游 `Tencent` 和 `WeChat` 规则集，并在 `nameserver-policy` 中指定到这组内网 DNS。
 
@@ -224,20 +238,22 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/manifest.json
 YAML 文件命名规则：
 
 ```text
-config_lb-{0|1}_cs-{0|1}_landing-{0|1}_ipv6-{0|1}_full-{0|1}_keepalive-{0|1}_fakeip-{0|1}_quic-{0|1}_webrtc-{0|1}_tun-{0|1}_lan-{0|1}.yaml
+config_lb-{0|1}_cs-{0|1}_fb-{0|1}_landing-{0|1}_ipv6-{0|1}_dnsipv6-{0|1}_full-{0|1}_keepalive-{0|1}_fakeip-{0|1}_quic-{0|1}_webrtc-{0|1}_tun-{0|1}_lan-{0|1}.yaml
 ```
 
 示例：
 
 ```text
-https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/yamls/config_lb-0_cs-0_landing-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_webrtc-0_tun-0_lan-0.yaml
+https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/yamls/config_lb-0_cs-1_fb-0_landing-0_ipv6-1_dnsipv6-1_full-1_keepalive-0_fakeip-1_quic-1_webrtc-0_tun-0_lan-0.yaml
 ```
 
 固定版本：
 
 ```text
-https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules@vX.Y.Z/yamls/config_lb-0_cs-0_landing-0_ipv6-0_full-1_keepalive-0_fakeip-0_quic-0_webrtc-0_tun-0_lan-0.yaml
+https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules@vX.Y.Z/yamls/config_lb-0_cs-1_fb-0_landing-0_ipv6-1_dnsipv6-1_full-1_keepalive-0_fakeip-1_quic-1_webrtc-0_tun-0_lan-0.yaml
 ```
+
+新增 `dnsipv6` 布尔组合，文件名增加 `_dnsipv6-{0|1}`；旧文件名不再生成，需要更新静态 YAML 引用。
 
 生成器会固定传入 `regex=true`，因此静态 YAML 始终使用正则筛选模式，不受 JS 链接里的 `regex` 参数影响。CI 使用虚拟节点生成静态 YAML，无法像 JS 动态脚本那样根据真实订阅节点生成专属策略组。
 

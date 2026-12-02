@@ -16,7 +16,7 @@ npm install
 
 ## 自定义默认的脚本参数
 
-通过 URL 传递参数（如 `#fakeip=true`）是控制脚本行为的常用方式。如果你希望修改这些参数的默认值（例如，默认开启 IPv6 支持），可以修改 `src/args.ts` 中的 `FEATURE_FLAG_DEFAULTS` 常量：
+通过 URL 传递参数（如 `#fakeip=true`）可以控制脚本行为。可在 `src/args.ts` 中的 `FEATURE_FLAG_DEFAULTS` 调整项目默认值。
 
 ```typescript
 // src/args.ts
@@ -25,12 +25,12 @@ const FEATURE_FLAG_DEFAULTS = {
     loadBalance: false,
     countrySelect: true,
     landing: false,
-    ipv6Enabled: true, // 例如：修改此处，默认开启 IPv6
-    ipv6InterfaceName: "", // 例如："en0"，为 IPv6 Only 节点指定出站网卡
+    ipv6Enabled: true,
+    dnsIPv6Enabled: true,
     fullConfig: false,
     keepAliveEnabled: false,
     fakeIPEnabled: true,
-    quicEnabled: false,
+    quicEnabled: false, // 白名单默认值。黑名单默认允许 QUIC。
     webRTCEnabled: false,
     regexFilter: false,
     tunEnabled: false,
@@ -50,7 +50,7 @@ const FEATURE_FLAG_DEFAULTS = {
 
 如果你需要调整生成的代理组（Proxy Groups），或需要添加新的国家/地区节点分组，请编辑 `src/constants.ts` 和 `src/proxy_groups.ts`。
 
-默认配置把业务分流收敛为一组可在 WebUI/GUI 中控制的逻辑策略组，例如「AI服务」「海外流媒体」「国内应用」「开发服务」「下载与静态资源」等。硬直连不再通过可见的「直连」策略组表达，而是直接使用 Mihomo 内置 `DIRECT`；因此如果只是想让某类业务临时直连，优先在 GUI 中把对应逻辑组切到 `DIRECT`。
+默认黑名单把代理业务分给「AI服务」和通用代理组。白名单还提供「海外流媒体」「国内应用」「开发服务」等策略组。硬直连使用 Mihomo 内置 `DIRECT`。
 
 **添加新的代理组名称：**
 
@@ -97,6 +97,8 @@ export const countriesMeta: Record<string, CountryMeta> = {
 ```
 
 ## 自定义分流规则 (`rule-providers`和`rules`)
+
+默认黑名单在 `src/rules.ts` 中维护。海外 AI 补充端点写入 `ruleset/AIAdditional.list`，每行一条 Mihomo classical 规则。客户端通过 `AIAdditional` provider 从 `main` 分支下载这份文件。首次发布改用 HTTP provider 的配置前，先确认规则文件可下载。其他需要代理的域名可在通用受限规则和 `MATCH,DIRECT` 之间加入精确的 `DOMAIN` 或 `DOMAIN-SUFFIX` 匹配，并用 `routeBlockedTraffic` 保留 UDP 处理。
 
 若需要添加新的 Rule Provider（例如引入其他 GitHub 仓库或第三方链接的规则集），请优先在 `src/rule_catalog.ts` 中配置。`src/rule_providers.ts` 会从 catalog 自动生成 provider 表，`src/rules.ts` 会按阶段把 catalog 中的项目组装成 `RULE-SET` 规则。
 
