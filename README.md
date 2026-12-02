@@ -12,7 +12,7 @@
 - 按订阅节点自动识别国家/地区，只生成实际可用的地区策略组。
 - 默认使用黑名单模式。海外 AI、已知受限服务走代理，其余流量直连。白名单模式提供按业务切换的策略组。
 - 支持 `load-balance`、`url-test`、手动选择、低倍率节点、链式代理落地节点等代理组模式。
-- 支持完整配置输出、FakeIP/RedirHost、TUN、局域网透明代理辅助配置、默认双栈、QUIC、WebRTC/STUN 策略开关和 DNS 泄漏保护。
+- 支持完整配置输出、FakeIP/RedirHost、TUN、局域网透明代理辅助配置、默认双栈、QUIC、DNS 泄漏保护及 STUN/TURN 防护。
 - 发布流程自动生成 `convert.js`、`convert.min.js`、`yamls/` 和 `manifest.json`，源码分支不直接提交构建产物。
 
 ## 快速使用
@@ -98,7 +98,6 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 | `keepalive` | `false` | 启用 TCP keep-alive。移动设备无明确需求时不建议开启。 |
 | `fakeip` | `true` | DNS 增强模式使用 `fake-ip`；显式传 `false` 时使用 `redir-host`。 |
 | `quic` | 黑名单 `true`，白名单 `false` | 是否允许 UDP 443/QUIC 流量按规则分流。 |
-| `webrtc` | `false` | whitelist 模式允许 WebRTC/STUN 按普通规则分流；blacklist 模式不额外代理这些 UDP。 |
 | `regex` | `false` | 国家/地区代理组使用 `include-all` + `filter`，由 Mihomo 运行时筛选节点。 |
 | `tun` | `false` | 启用 TUN 模式，自动配置路由、DNS 劫持和接口探测。 |
 | `lan` | `false` | 启用局域网透明代理辅助配置；与 `tun=true` 搭配时会启用 `auto-redirect`。 |
@@ -110,6 +109,8 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 | `panelbind` / `panel_bind` | `127.0.0.1` | MetaXD 面板控制监听地址，仅在 `full=true` 时生效。 |
 | `panelport` | `9999` | MetaXD 面板控制端口，仅在 `full=true` 时生效。 |
 | `panelsecret` | 空 | MetaXD 面板访问密码，仅在 `full=true` 时生效；特殊字符请先 URL Encode。 |
+
+旧的 `webrtc` 参数已弃用并停用。
 
 导入后可在 Mihomo WebUI/GUI 为「AI服务」选择出口。白名单模式还提供「国内应用」等可切换的业务策略组。
 
@@ -216,6 +217,10 @@ secret: your-panel-secret
 
 `ipv6` 和 `dnsipv6` 分别控制内核 IPv6 和 DNS AAAA 查询。需要保留 IPv6 出站并关闭 AAAA 查询时可使用 `#dnsipv6=false`。
 
+## WebRTC 与 STUN/TURN
+
+两种分流模式在业务规则之前识别常见 STUN/TURN 域名及端口，包括 ChatGPT Voice 使用的 UDP 3478，并将它们交给「AI服务」。Clash Verge 的历史白名单预设使用原有「OpenAI」组。选定出口不支持 UDP 时，请求会被拒绝。手动将 AI 策略组切到 `DIRECT` 会让相关 WebRTC 流量直连。自建中继或任意端口的通话流量取决于规则能否识别目标。[WebRTC IP 地址处理规范](https://www.rfc-editor.org/rfc/rfc8828.html)
+
 ## GeoX 资源
 
 本项目依赖 Loyalsoldier 的 GeoIP/GeoSite 数据。部分 Mihomo 客户端会覆盖默认资源链接，如需保持一致，可以在客户端外部资源设置中使用：
@@ -260,6 +265,8 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules@vX.Y.Z/yamls/config
 生成器会固定传入 `regex=true`，因此静态 YAML 始终使用正则筛选模式，不受 JS 链接里的 `regex` 参数影响。CI 使用虚拟节点生成静态 YAML，无法像 JS 动态脚本那样根据真实订阅节点生成专属策略组。
 
 静态 YAML 文件名只组合布尔参数；`dnslisten` 这类运行环境相关的字符串参数仅支持 JS 动态覆写。
+
+静态文件名保留 `webrtc-0` 与 `webrtc-1` 以兼容旧链接，两者生成相同的 WebRTC 策略。
 
 ## 发布规则
 

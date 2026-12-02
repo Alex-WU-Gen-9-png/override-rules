@@ -12,6 +12,7 @@ export interface ScriptArgs {
     keepalive?: string;
     fakeip?: string;
     quic?: string;
+    /** @deprecated STUN/TURN always follows the AI policy now. */
     webrtc?: string;
     regex?: string;
     threshold?: string;
@@ -45,7 +46,6 @@ export interface FeatureFlags {
     keepAliveEnabled: boolean;
     fakeIPEnabled: boolean;
     quicEnabled: boolean;
-    webRTCEnabled: boolean;
     regexFilter: boolean;
     countryThreshold: number;
     tunEnabled: boolean;

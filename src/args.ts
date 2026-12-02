@@ -13,7 +13,6 @@ export const FEATURE_FLAG_DEFAULTS = {
     keepAliveEnabled: false,
     fakeIPEnabled: true,
     quicEnabled: false,
-    webRTCEnabled: false,
     regexFilter: false,
     tunEnabled: false,
     lanEnabled: false,
@@ -123,7 +122,6 @@ export function buildFeatureFlags(args: ScriptArgs): FeatureFlags {
             args.quic,
             routingType === "blacklist" || FEATURE_FLAG_DEFAULTS.quicEnabled
         ),
-        webRTCEnabled: parseBool(args.webrtc, FEATURE_FLAG_DEFAULTS.webRTCEnabled),
         regexFilter: parseBool(args.regex, FEATURE_FLAG_DEFAULTS.regexFilter),
         tunEnabled: parseBool(args.tun, FEATURE_FLAG_DEFAULTS.tunEnabled),
         lanEnabled: parseBool(args.lan, FEATURE_FLAG_DEFAULTS.lanEnabled),

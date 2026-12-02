@@ -45,7 +45,7 @@ const FLAGS = [
     "keepalive",
     "fakeip",
     "quic",
-    "webrtc",
+    "webrtc", // 保留现有静态文件名，脚本统一将 STUN/TURN 分流到 AI 策略组。
     "tun",
     "lan",
 ] as const;

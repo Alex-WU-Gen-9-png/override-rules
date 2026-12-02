@@ -29,7 +29,6 @@ import type { RoutingType } from "../../src/types";
 const coreBinary = process.env.MIHOMO_BIN;
 const cnIP = "127.0.0.1";
 const foreignIP = "127.0.0.2";
-const voiceIP = "127.0.0.253";
 const privateIP = "127.0.0.254";
 const unlistedCN = "unlisted-domestic.fixture.invalid";
 const unlistedForeign = "unlisted-overseas.fixture.invalid";
@@ -39,6 +38,7 @@ const geoDomains: Record<string, string> = {
     "category-ai-!cn": "ai.fixture.invalid",
     "category-doh": "doh.fixture.invalid",
     "category-httpdns-cn": "httpdns.fixture.invalid",
+    "category-stun": "relay.fixture.invalid",
     youtube: "media.fixture.invalid",
     github: "developer.fixture.invalid",
     gfw: "gfw.fixture.invalid",
@@ -165,13 +165,11 @@ function fixtureProviders(port: number, routingType: RoutingType): Record<string
                 }
                 const domain = providerDomains[name] ?? `${name}.unused-provider.fixture.invalid`;
                 const payload =
-                    name === "ChatGPTVoice"
-                        ? [`IP-CIDR,${voiceIP}/32,no-resolve`]
-                        : provider.behavior === "classical"
-                          ? [`DOMAIN,${domain}`]
-                          : provider.behavior === "domain"
-                            ? [domain]
-                            : ["192.0.2.254/32"];
+                    provider.behavior === "classical"
+                        ? [`DOMAIN,${domain}`]
+                        : provider.behavior === "domain"
+                          ? [domain]
+                          : ["192.0.2.254/32"];
                 return [name, { type: "inline", behavior: provider.behavior, payload }];
             })
     );
@@ -430,7 +428,6 @@ test(
                         const fixedRules = buildRules({
                             routingType,
                             quicEnabled: false,
-                            webRTCEnabled: false,
                         });
                         const domesticTarget =
                             routingType === "whitelist" ? PROXY_GROUPS.DOMESTIC_SERVICES : "DIRECT";
@@ -589,33 +586,36 @@ test(
                                 }
                             );
                             await modeTest.test(
-                                "encrypted DNS is rejected before private direct",
+                                "encrypted DNS is rejected and STUN on 3478 follows AI before private direct",
                                 async () => {
-                                    const port = 853;
-                                    const target = "REJECT";
-                                    const start = logs.length;
-                                    await sendSOCKSUDP(
-                                        socksPort,
-                                        privateIP,
-                                        port,
-                                        Buffer.from([0]),
-                                        async () => {
-                                            await waitFor(
-                                                () =>
-                                                    logs
-                                                        .slice(start)
-                                                        .split("\n")
-                                                        .some(
-                                                            (line) =>
-                                                                line.includes(
-                                                                    `${privateIP}:${port}`
-                                                                ) &&
-                                                                line.includes(`using ${target}`)
-                                                        ),
-                                                () => logs.slice(start)
-                                            );
-                                        }
-                                    );
+                                    for (const [port, target] of [
+                                        [853, "REJECT"],
+                                        [3478, PROXY_GROUPS.AI_SERVICE],
+                                    ] as const) {
+                                        const start = logs.length;
+                                        await sendSOCKSUDP(
+                                            socksPort,
+                                            privateIP,
+                                            port,
+                                            Buffer.from([0]),
+                                            async () => {
+                                                await waitFor(
+                                                    () =>
+                                                        logs
+                                                            .slice(start)
+                                                            .split("\n")
+                                                            .some(
+                                                                (line) =>
+                                                                    line.includes(
+                                                                        `${privateIP}:${port}`
+                                                                    ) &&
+                                                                    line.includes(`using ${target}`)
+                                                            ),
+                                                    () => logs.slice(start)
+                                                );
+                                            }
+                                        );
+                                    }
                                 }
                             );
                             async function checkRoute(
@@ -692,6 +692,12 @@ test(
                                     geoDomains["category-httpdns-cn"],
                                     "GeoSite(category-httpdns-cn)",
                                     "REJECT",
+                                ],
+                                [
+                                    "known STUN relay follows AI on a nonstandard port",
+                                    geoDomains["category-stun"],
+                                    "GeoSite(category-stun)",
+                                    PROXY_GROUPS.AI_SERVICE,
                                 ],
                                 [
                                     "unlisted CN → mode fallback",
@@ -818,49 +824,47 @@ test(
                                     await checkRoute(domain, rule, target);
                                 });
                             }
-                            if (!whitelist) {
-                                await modeTest.test(
-                                    "ChatGPT Voice does not bypass a TCP-only AI proxy",
-                                    async () => {
-                                        const ai = config["proxy-groups"].find(
-                                            ({ name }) => name === PROXY_GROUPS.AI_SERVICE
-                                        );
-                                        assert.ok(ai);
-                                        ai.proxies = ["TCP only"];
-                                        const start = logs.length;
-                                        await writeFile(configPath, stringify(config));
-                                        assert.ok(child.kill("SIGHUP"));
-                                        await waitFor(
-                                            () =>
-                                                /Initial configuration complete/.test(
-                                                    logs.slice(start)
-                                                ),
-                                            () => logs.slice(start)
-                                        );
-                                        await sendSOCKSUDP(
-                                            socksPort,
-                                            voiceIP,
-                                            3478,
-                                            Buffer.from([0]),
-                                            async () => {
-                                                await waitFor(
-                                                    () =>
-                                                        logs
-                                                            .slice(start)
-                                                            .split("\n")
-                                                            .some(
-                                                                (line) =>
-                                                                    line.includes(
-                                                                        `${voiceIP}:3478`
-                                                                    ) && line.includes("REJECT")
-                                                            ),
-                                                    () => logs.slice(start)
-                                                );
-                                            }
-                                        );
-                                    }
-                                );
-                            }
+                            await modeTest.test(
+                                "STUN and ChatGPT Voice do not bypass a TCP-only AI proxy",
+                                async () => {
+                                    const ai = config["proxy-groups"].find(
+                                        ({ name }) => name === PROXY_GROUPS.AI_SERVICE
+                                    );
+                                    assert.ok(ai);
+                                    ai.proxies = ["TCP only"];
+                                    const start = logs.length;
+                                    await writeFile(configPath, stringify(config));
+                                    assert.ok(child.kill("SIGHUP"));
+                                    await waitFor(
+                                        () =>
+                                            /Initial configuration complete/.test(
+                                                logs.slice(start)
+                                            ),
+                                        () => logs.slice(start)
+                                    );
+                                    await sendSOCKSUDP(
+                                        socksPort,
+                                        privateIP,
+                                        3478,
+                                        Buffer.from([0]),
+                                        async () => {
+                                            await waitFor(
+                                                () =>
+                                                    logs
+                                                        .slice(start)
+                                                        .split("\n")
+                                                        .some(
+                                                            (line) =>
+                                                                line.includes(
+                                                                    `${privateIP}:3478`
+                                                                ) && line.includes("REJECT")
+                                                        ),
+                                                () => logs.slice(start)
+                                            );
+                                        }
+                                    );
+                                }
+                            );
                         } finally {
                             await stopCore(child);
                             if (process.env.MIHOMO_TEST_KEEP)

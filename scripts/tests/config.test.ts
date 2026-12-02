@@ -112,7 +112,7 @@ test("domestic DNS uses campus upstreams and overseas AI wins over broad CN matc
     }
 });
 
-test("DNS guards run before business routing for all modes and profiles", () => {
+test("DNS and WebRTC guards run before business routing for all modes and profiles", () => {
     for (const type of ["blacklist", "whitelist"]) {
         for (const profile of ["", "clash-verge"]) {
             const config = generate({ type, profile });
@@ -123,10 +123,20 @@ test("DNS guards run before business routing for all modes and profiles", () => 
                 "GEOSITE,category-doh,REJECT",
                 "GEOSITE,category-httpdns-cn,REJECT",
             ]);
+            const aiTarget = profile && type === "whitelist" ? "OpenAI" : "AI服务";
             const dnsTarget = profile ? "Default Proxy" : "选择代理";
+            for (const matcher of [
+                "GEOSITE,category-stun",
+                "DST-PORT,3478-3481/5349-5350/19302-19309",
+            ]) {
+                const index = rules.indexOf(`${matcher},${aiTarget}`);
+                assert.ok(index >= 4 && index < 10);
+                assert.equal(rules[index + 1], `${matcher},REJECT`);
+            }
             assert.ok(
                 !rules.some((rule) => rule.includes("(DST-PORT,443)") && rule.includes("IP-CIDR"))
             );
+            assert.equal(config["rule-providers"]?.ChatGPTVoice, undefined);
             assert.deepEqual(config.tun?.["dns-hijack"], ["any:53", "tcp://any:53"]);
             assert.equal(config.tun?.["strict-route"], true);
             assert.deepEqual(config.dns?.nameserver, [
@@ -138,6 +148,7 @@ test("DNS guards run before business routing for all modes and profiles", () => 
                 : ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"];
             assert.deepEqual(config.dns?.["default-nameserver"], bootstrap);
             assert.deepEqual(config.dns?.["proxy-server-nameserver"], bootstrap);
+            assert.deepEqual(generate({ type, profile, webrtc: "true" }), config);
         }
     }
 });
@@ -199,9 +210,6 @@ test("both default profiles apply the same blacklist and load only referenced pr
     const additionalAI = rules.indexOf("RULE-SET,AIAdditional,AI服务");
     assert.ok(additionalAI > overseasAI && additionalAI < rules.indexOf("GEOSITE,cn,DIRECT"));
     assert.equal(rules[additionalAI + 1], "RULE-SET,AIAdditional,REJECT");
-    const voice = "AND,((NETWORK,UDP),(DST-PORT,3478),(RULE-SET,ChatGPTVoice))";
-    assert.ok(rules.includes(`${voice},AI服务`));
-    assert.ok(rules.includes(`${voice},REJECT`));
     for (const config of [standard, clashVerge]) {
         const groups = config["proxy-groups"]?.map(({ name }) => name);
         assert.ok(groups?.includes("AI服务"));

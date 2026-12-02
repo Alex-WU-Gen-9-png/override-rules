@@ -2,7 +2,7 @@ import { getIPv6TunExclusions } from "./ipv6_nodes";
 import { CLASH_VERGE_RULES } from "./clash_verge_rules";
 import { BUILTIN_DIRECT, BUILTIN_REJECT, GEOX_URL, PROXY_GROUPS } from "./constants";
 import { buildNameserverPolicy, publicDnsServers, snifferConfig } from "./dns";
-import { buildRules, DNS_PROTECTION_RULES } from "./rules";
+import { buildPrivacyRules, buildRules } from "./rules";
 import { getReferencedRuleProviders } from "./rule_providers";
 import { TUN_DNS_HIJACK } from "./tun";
 import type { ClashConfig, DnsConfig, FeatureFlags, ProxyGroup, ProxyNode } from "./types";
@@ -256,10 +256,9 @@ export function buildClashVergeConfig(
         ? buildRules({
               routingType,
               quicEnabled,
-              webRTCEnabled: false,
               blacklistProxyTarget: DEFAULT_PROXY,
           })
-        : [...DNS_PROTECTION_RULES, ...CLASH_VERGE_RULES];
+        : [...buildPrivacyRules("OpenAI"), ...CLASH_VERGE_RULES];
 
     return {
         ...config,

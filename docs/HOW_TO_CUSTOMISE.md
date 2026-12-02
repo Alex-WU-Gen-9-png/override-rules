@@ -31,7 +31,6 @@ const FEATURE_FLAG_DEFAULTS = {
     keepAliveEnabled: false,
     fakeIPEnabled: true,
     quicEnabled: false, // 白名单默认值。黑名单默认允许 QUIC。
-    webRTCEnabled: false,
     regexFilter: false,
     tunEnabled: false,
     lanEnabled: false,

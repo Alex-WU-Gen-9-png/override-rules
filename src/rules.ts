@@ -2,11 +2,13 @@ import { BUILTIN_DIRECT, BUILTIN_REJECT, PROXY_GROUPS } from "./constants";
 import { ruleCatalog, type RuleStage } from "./rule_catalog";
 import type { RoutingType } from "./types";
 
-const WEBRTC_STUN_UDP_PORTS = [
-    3478, 3479, 5349, 5350, 19302, 19303, 19304, 19305, 19306, 19307, 19308, 19309,
+const WEBRTC_MATCHERS = [
+    "GEOSITE,category-stun",
+    String.raw`DOMAIN-REGEX,(?:^|\.)(?:stuns?|turns?)(?:[0-9]+|-[a-z0-9-]+)?(?:\.|$)`,
+    "DST-PORT,3478-3481/5349-5350/19302-19309",
 ];
 
-export const DNS_PROTECTION_RULES = [
+const DNS_PROTECTION_RULES = [
     `DST-PORT,53,${BUILTIN_REJECT}`,
     `DST-PORT,853,${BUILTIN_REJECT}`,
     `GEOSITE,category-doh,${BUILTIN_REJECT}`,
@@ -17,15 +19,8 @@ const NTP_UDP_DIRECT_RULE = `AND,((DST-PORT,123),(NETWORK,UDP)),${BUILTIN_DIRECT
 const AGENTFN_DIRECT_RULE = `DOMAIN-SUFFIX,agentfn.io-vii.com,${BUILTIN_DIRECT}`;
 
 const STEAM_P2P_UDP_PORTS = [
-    3478, 4379, 4380, 27014, 27015, 27016, 27017, 27018, 27019, 27020, 27021, 27022, 27023, 27024,
-    27025, 27026, 27027, 27028, 27029, 27030,
-];
-
-const WEBRTC_STUN_PROXY_RULES = [
-    `AND,((DOMAIN-KEYWORD,stun),(NETWORK,UDP)),${PROXY_GROUPS.SELECT}`,
-    ...WEBRTC_STUN_UDP_PORTS.map(
-        (port) => `AND,((DST-PORT,${port}),(NETWORK,UDP)),${PROXY_GROUPS.SELECT}`
-    ),
+    4379, 4380, 27014, 27015, 27016, 27017, 27018, 27019, 27020, 27021, 27022, 27023, 27024, 27025,
+    27026, 27027, 27028, 27029, 27030,
 ];
 
 const STEAM_P2P_UDP_RULES = STEAM_P2P_UDP_PORTS.map(
@@ -129,7 +124,6 @@ const BLACKLIST_DIRECT_RULES = [
 const BLACKLIST_AI_MATCHERS = [
     "GEOSITE,category-ai-!cn",
     "RULE-SET,AppleIntelligence",
-    "AND,((NETWORK,UDP),(DST-PORT,3478),(RULE-SET,ChatGPTVoice))",
     "RULE-SET,AIAdditional",
 ];
 
@@ -139,28 +133,32 @@ function routeBlockedTraffic(matcher: string, target: string, noResolve = false)
     return [`${matcher},${target}${suffix}`, `${matcher},${BUILTIN_REJECT}${suffix}`];
 }
 
+export function buildPrivacyRules(aiTarget: string = PROXY_GROUPS.AI_SERVICE): string[] {
+    return [
+        ...DNS_PROTECTION_RULES,
+        ...WEBRTC_MATCHERS.flatMap((matcher) => routeBlockedTraffic(matcher, aiTarget)),
+    ];
+}
+
 /**
  * 构建最终的规则列表。
  *
  * @param {Object} params - 构建参数
  * @param {RoutingType} params.routingType - blacklist 仅代理黑名单，whitelist 使用完整分类分流
  * @param {boolean} params.quicEnabled - 是否启用 QUIC（如未启用会插入 UDP:443 拦截规则）
- * @param {boolean} params.webRTCEnabled - whitelist 模式是否启用 WebRTC/STUN 按普通规则分流（NTP UDP 会直连，Steam P2P UDP 会优先进入游戏服务）
  * @param {string} params.blacklistProxyTarget - 黑名单通用代理组
  * @returns {string[]} 规则字符串数组
  */
 export function buildRules({
     routingType,
     quicEnabled,
-    webRTCEnabled,
     blacklistProxyTarget = PROXY_GROUPS.SELECT,
 }: {
     routingType: RoutingType;
     quicEnabled: boolean;
-    webRTCEnabled: boolean;
     blacklistProxyTarget?: string;
 }): string[] {
-    const ruleList: string[] = [...DNS_PROTECTION_RULES, NTP_UDP_DIRECT_RULE];
+    const ruleList: string[] = [...buildPrivacyRules(), NTP_UDP_DIRECT_RULE];
     if (!quicEnabled) {
         ruleList.push(`AND,((DST-PORT,443),(NETWORK,UDP)),${BUILTIN_REJECT}`);
     }
@@ -180,8 +178,5 @@ export function buildRules({
         ];
     }
     ruleList.push(...STEAM_P2P_UDP_RULES);
-    if (!webRTCEnabled) {
-        ruleList.push(...WEBRTC_STUN_PROXY_RULES);
-    }
     return [...ruleList, ...WHITELIST_RULES];
 }

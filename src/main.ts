@@ -21,12 +21,13 @@ https://github.com/Alex-WU-Gen-9-png/override-rules
 - keepalive: 启用 tcp-keep-alive（默认 false）
 - fakeip: DNS 使用 FakeIP 模式（默认 true；传 false 时为 RedirHost）
 - quic: 允许 QUIC 流量（UDP 443，黑名单默认 true，白名单默认 false）
-- webrtc: whitelist 模式允许 WebRTC/STUN 按普通规则分流（默认 false；Steam P2P UDP 优先走游戏服务；blacklist 模式不额外代理这些 UDP）
 - threshold: 地区节点数量小于该值时不显示分组 (默认 0)
 - regex: 使用正则过滤模式（include-all + filter）写入各地区代理组，而非直接枚举节点名称（默认 false）
 - panelbind/panel_bind: MetaXD 面板控制地址（仅 full=true 时生效，默认 127.0.0.1）
 - panelport: MetaXD 面板控制端口（仅 full=true 时生效，默认 9999）
 - panelsecret: MetaXD 面板访问密码（仅 full=true 时生效，默认空）
+
+已弃用且停用：webrtc。
 
 源码已迁移至 `src/*.ts`。
 */
@@ -74,7 +75,6 @@ const {
     keepAliveEnabled,
     fakeIPEnabled,
     quicEnabled,
-    webRTCEnabled,
     regexFilter,
     tunEnabled,
     lanEnabled,
@@ -160,7 +160,7 @@ function main(config: ClashConfig): ClashConfig {
         proxies: globalProxies,
     });
 
-    const finalRules = buildRules({ routingType, quicEnabled, webRTCEnabled });
+    const finalRules = buildRules({ routingType, quicEnabled });
     const dns = buildDns({
         fakeIPEnabled,
         dnsIPv6Enabled,

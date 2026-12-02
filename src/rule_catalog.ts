@@ -191,7 +191,6 @@ export const ruleCatalog: RuleCatalogItem[] = [
     blackmatrixItem("Claude", "Claude", PROXY_GROUPS.AI_SERVICE, "ai"),
     blackmatrixItem("Copilot", "Copilot", PROXY_GROUPS.AI_SERVICE, "ai"),
     blackmatrixItem("Civitai", "Civitai", PROXY_GROUPS.AI_SERVICE, "ai"),
-    sukkaClassical("ChatGPTVoice", "ip", "ai", PROXY_GROUPS.AI_SERVICE, "blacklist"),
     catalogItem(
         "AIAdditional",
         selfClassical("AIAdditional"),
