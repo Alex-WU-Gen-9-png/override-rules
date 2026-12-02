@@ -1,0 +1,26 @@
+# 海外 AI 域名和共享端点，用于补充 category-ai-!cn。
+
+DOMAIN-SUFFIX,civitai.com
+
+# ChatGPT 登录及资源
+# https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps
+DOMAIN,cdn.openaimerge.com
+DOMAIN,cdn.workos.com
+DOMAIN,challenges.cloudflare.com
+DOMAIN,frontend-apps-multi-region.workos.com
+DOMAIN,forwarder.workos.com
+DOMAIN,images.workoscdn.com
+DOMAIN,setup.workos.com
+DOMAIN,workos.imgix.net
+
+# GitHub Copilot 鉴权和云会话。api.github.com 也承载非 Copilot API。
+# https://docs.github.com/en/copilot/reference/copilot-allowlist-reference
+DOMAIN,api.github.com
+DOMAIN,origin-tracker.githubusercontent.com
+DOMAIN-REGEX,^production-copilot-host(?:-[a-z0-9]+)*\.webpubsub\.azure\.com$
+
+# Microsoft Copilot
+# https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Clash/Copilot/Copilot_No_Resolve.yaml
+DOMAIN,sydney.bing.com
+DOMAIN,gateway.bingviz.microsoft.net
+DOMAIN,gateway.bingviz.microsoftapp.net
