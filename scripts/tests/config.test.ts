@@ -40,7 +40,7 @@ test("IPv6 outbound and DNS switches are independent in both DNS modes", () => {
     assert.equal(buildFeatureFlags({ dnsipv6: "false", dns_ipv6: "true" }).dnsIPv6Enabled, false);
 });
 
-test("IPv6 follows the system route and keeps explicit subscription node settings", () => {
+test("IPv6 node settings are preserved without adding IPv6 TUN exclusions", () => {
     const proxies = [
         { name: "IPv6 DDNS", server: "edge-v6.example.com", type: "socks5" },
         { name: "US literal", server: "[2001:db8::1]", type: "socks5" },
@@ -52,13 +52,21 @@ test("IPv6 follows the system route and keeps explicit subscription node setting
         },
     ];
     for (const profile of ["", "clash-verge"]) {
-        const config = generate({ profile, ipv6interface: "unused0" }, { proxies });
+        const config = generate({ profile, tun: "true", ipv6interface: "unused0" }, { proxies });
         assert.deepEqual(config.proxies, proxies);
         assert.ok(config.tun?.["auto-detect-interface"]);
-        assert.ok(config.tun?.["route-exclude-address"]?.includes("2001:db8::1/128"));
+        assert.deepEqual(
+            config.tun?.["route-exclude-address"],
+            profile ? undefined : ["10.0.0.0/8", "172.16.0.0/12", "100.64.0.0/10", "192.168.0.0/16"]
+        );
         assert.equal(config.ipv6, true);
         assert.equal(config.dns?.ipv6, true);
     }
+    assert.deepEqual(generate({ tun: "true", lan: "true" }).tun?.["route-exclude-address"], [
+        "172.16.0.0/12",
+        "100.64.0.0/10",
+        "192.168.0.0/16",
+    ]);
 });
 
 test("campus DNS and real-address exceptions exclude the broad academic ruleset", () => {
@@ -179,7 +187,7 @@ test("deprecated underscore aliases still generate the same configuration", () =
     );
 });
 
-test("bind sets both listener hosts and takes precedence over deprecated parameters", () => {
+test("bind supplies listener hosts while explicit DNS addresses take precedence", () => {
     const args = {
         full: "true",
         lan: "true",
@@ -203,8 +211,15 @@ test("bind sets both listener hosts and takes precedence over deprecated paramet
         assert.equal(config["bind-address"], expectedHost);
         assert.equal(config["external-controller"], `${expectedHost}:40404`);
         assert.equal(config.dns?.listen, args.dnslisten);
+        assert.equal(generate({ lan: "true", bind }).dns?.listen, `${expectedHost}:53`);
     }
     assert.equal(generate({ bind: "192.0.2.5" })["external-controller"], undefined);
+    assert.equal(generate({ bind: "192.0.2.5" }).dns?.listen, undefined);
+    assert.equal(generate({ lan: "true" }).dns?.listen, "0.0.0.0:53");
+    assert.equal(
+        generate({ lan: "true", bind: "192.0.2.5", dns_listen: "192.0.2.9:5353" }).dns?.listen,
+        "192.0.2.9:5353"
+    );
 });
 
 test("generated routing uses a single ZJU provider for campus domains and addresses", () => {

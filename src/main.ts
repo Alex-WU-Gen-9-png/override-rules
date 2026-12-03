@@ -13,7 +13,7 @@ https://github.com/Alex-WU-Gen-9-png/override-rules
 - dnsipv6: DNS 返回 IPv6 地址（默认 true）
 - tun: 启用 TUN 模式（默认 false）
 - lan: 启用局域网代理支持（默认 false；透明代理需配合 tun=true）
-- dnslisten: lan=true 时的 DNS 监听地址（默认 0.0.0.0:53）
+- dnslisten: lan=true 时显式指定 DNS 监听地址（默认使用 bind 的 IP 和 53 端口，未设置 bind 时为 0.0.0.0:53）
 - inboundlan: 允许 HTTP/SOCKS 入站被局域网访问（默认 true）
 - bind: HTTP/SOCKS 入站和 MetaXD 面板共用的监听 IP（仅 full=true 时生效）
 - inboundauth: HTTP/SOCKS 入站认证，多个账号用英文逗号分隔（默认空）
@@ -42,7 +42,6 @@ import {
     parseNodesByLanding,
     stripNodeSuffix,
 } from "./node_parser";
-import { getIPv6TunExclusions } from "./ipv6_nodes";
 import { buildRules } from "./rules";
 import { getReferencedRuleProviders, ruleProviders } from "./rule_providers";
 import { buildDns, snifferConfig } from "./dns";
@@ -99,7 +98,6 @@ function main(config: ClashConfig): ClashConfig {
     }
 
     const { proxies } = config;
-    const routeExcludeAddress = getIPv6TunExclusions(proxies);
     const countryInfo = parseCountries(config, landing);
     const lowCostNodes = parseLowCost(config);
     const countryGroupNames = getCountryGroupNames(countryInfo, countryThreshold);
@@ -198,7 +196,7 @@ function main(config: ClashConfig): ClashConfig {
         rules: finalRules,
         sniffer: snifferConfig,
         dns,
-        tun: buildTunConfig({ tunEnabled, lanEnabled, routeExcludeAddress }),
+        tun: buildTunConfig({ tunEnabled, lanEnabled }),
         "geodata-mode": true,
         "geox-url": GEOX_URL,
     };

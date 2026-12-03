@@ -144,7 +144,7 @@ export interface TunConfig {
     enable: boolean;
     stack: "gvisor" | "system" | "mixed";
     device: string;
-    "route-exclude-address": string[];
+    "route-exclude-address"?: string[];
     "dns-hijack": string[];
     mtu: number;
     "auto-route"?: boolean;

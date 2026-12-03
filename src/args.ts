@@ -105,11 +105,11 @@ function resolveInboundBindAddress(value: unknown, dnsListen: string): string {
  */
 export function buildFeatureFlags(args: ScriptArgs): FeatureFlags {
     const routingType = parseRoutingType(args.type, FEATURE_FLAG_DEFAULTS.routingType);
+    const bindAddress = parseTrimmedString(args.bind);
     const dnsListen = parseNonEmptyTrimmedString(
         args.dnslisten ?? args.dns_listen,
-        FEATURE_FLAG_DEFAULTS.dnsListen
+        bindAddress ? `${formatBindAddress(bindAddress)}:53` : FEATURE_FLAG_DEFAULTS.dnsListen
     );
-    const bindAddress = parseTrimmedString(args.bind);
 
     return {
         routingType,

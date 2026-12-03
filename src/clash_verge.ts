@@ -1,4 +1,3 @@
-import { getIPv6TunExclusions } from "./ipv6_nodes";
 import { CLASH_VERGE_RULES } from "./clash_verge_rules";
 import { BUILTIN_DIRECT, BUILTIN_REJECT, GEOX_URL, PROXY_GROUPS } from "./constants";
 import { buildNameserverPolicy, publicDnsServers, snifferConfig } from "./dns";
@@ -290,7 +289,6 @@ export function buildClashVergeConfig(
             enable: true,
             stack: "gvisor",
             device: "Mihomo_Tun",
-            "route-exclude-address": getIPv6TunExclusions(config.proxies),
             "dns-hijack": TUN_DNS_HIJACK,
             mtu: 1420,
             "auto-route": true,
