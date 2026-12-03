@@ -1,11 +1,22 @@
 # Changelog
 
+## [4.1.4](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.3...src-v4.1.4) (2026-12-03)
+
+
+### Bug Fixes
+
+- 精简默认 Fake-IP 例外 ([edfdf57](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/edfdf5730272b9e2ce6a7cb17fdd9f65f431cfcb))
 ## [4.1.3](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.2...src-v4.1.3) (2026-12-03)
 
 
 ### Bug Fixes
 
 - 移除重复的 AgentFn 直连规则 ([fc5ff01](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/fc5ff01afce936eb55551c9c92b29da62e6847eb))
+
+
+### Chores
+
+- 发布版本 4.1.3 ([fee0ddb](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/fee0ddbbe5b20f0ae2b3b4c10e029d85cd916fce))
 ## [4.1.2](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.1...src-v4.1.2) (2026-12-03)
 
 
