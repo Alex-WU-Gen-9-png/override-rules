@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.1.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.0.0...src-v4.1.0) (2026-12-03)
+
+
+### Documentation
+
+- 说明三种分流模式与参数迁移 ([f3339fe](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/f3339fe606e8f2d6cf3d3c4269f4a56762195fdf))
+
+
+### Features
+
+- 统一黑白名单业务分流 ([5e0c477](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5e0c4779e211c83ab8e47fd73cc0d4a4bca47a3d))
 ## [4.0.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.1.2...src-v4.0.0) (2026-12-02)
 
 
@@ -7,6 +18,11 @@
 
 - 将 STUN 和 TURN 分流至 AI 策略 ([6e404cd](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/6e404cd1d85af056b8ac4247574bd660e651a7f8))
 - 补齐 DNS 分流和泄漏保护 ([c5534df](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c5534df768230589e8b8f6e88b541a7798106fec))
+
+
+### Chores
+
+- 发布版本 4.0.0 ([1d67f33](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/1d67f336646e86709e985eb04143d70434989e69))
 
 
 ### Documentation
