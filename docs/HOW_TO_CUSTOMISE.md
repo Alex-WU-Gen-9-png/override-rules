@@ -34,7 +34,7 @@ const FEATURE_FLAG_DEFAULTS = {
     regexFilter: false,
     tunEnabled: false,
     lanEnabled: false,
-    dnsListen: "0.0.0.0:53",
+    dnsListen: "0.0.0.0:53", // 省略 dnslisten 时优先使用 bind 的 IP 和 53 端口
     inboundLanEnabled: true,
     inboundBindAddress: "127.0.0.1",
     inboundAuth: [],

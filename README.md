@@ -44,8 +44,8 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 # 输出完整配置，将入站和 MetaXD 面板绑定到同一 IP，并设置面板端口和密码
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&bind=192.168.50.42&panelport=9090&panelsecret=your-password
 
-# 启用完整配置、TUN 和局域网透明代理辅助配置，并指定局域网 DNS 监听地址
-https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&tun=true&lan=true&dnslisten=192.168.50.42:53
+# 启用完整配置和局域网透明代理，让代理入站、面板和 DNS 共用监听 IP
+https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&tun=true&lan=true&bind=192.168.50.42
 
 # 指定 HTTP/SOCKS 入站认证
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&inboundauth=proxy%3Ayour-password
@@ -104,9 +104,9 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 | `regex` | `false` | 国家/地区代理组使用 `include-all` + `filter`，由 Mihomo 运行时筛选节点。 |
 | `tun` | `false` | 启用 TUN 模式，自动配置路由、DNS 劫持和接口探测。 |
 | `lan` | `false` | 启用局域网透明代理辅助配置；与 `tun=true` 搭配时会启用 `auto-redirect`。 |
-| `dnslisten` | `0.0.0.0:53` | `lan=true` 时写入 `dns.listen`；可指定为局域网地址，例如 `192.168.50.42:53`，避免 `0.0.0.0:53` 与系统 DNS 服务端口冲突。 |
+| `dnslisten` | `bind` 的 IP 加 `:53`，未传 `bind` 时为 `0.0.0.0:53` | `lan=true` 时写入 `dns.listen`。需要单独指定地址或端口时传入，例如 `192.168.50.42:5353`。 |
 | `inboundlan` | `true` | 写入 `allow-lan`，控制 HTTP/SOCKS 等入站是否允许局域网访问；透明代理场景默认保持开启。 |
-| `bind` | 空 | `full=true` 时，将 `bind-address` 和 `external-controller` 绑定到同一个 IPv4 或 IPv6 地址。只传 IP，面板端口使用 `panelport`。 |
+| `bind` | 空 | 指定共用的 IPv4 或 IPv6 监听地址。`full=true` 时用于代理入站和面板，`lan=true` 时用于默认 DNS 监听。只传 IP，面板端口使用 `panelport`。 |
 | `inboundauth` | 空 | 写入 HTTP/SOCKS 入站认证，格式为 `用户名:密码`；多个账号用英文逗号分隔，特殊字符请先 URL Encode。 |
 | `threshold` | `0` | 国家/地区节点数小于该值时不显示对应地区组。 |
 | `panelport` | `9999` | MetaXD 面板控制端口，仅在 `full=true` 时生效。 |
@@ -181,11 +181,11 @@ proxies:
 
 ## IPv6、TUN 与 LAN
 
-IPv6 和 DNS AAAA 查询默认开启，TUN 自动探测出口接口。脚本保留订阅节点自带的出站设置。节点使用 IPv6 字面量地址时，其 `/128` 仍会加入 TUN 路由排除列表。
+IPv6 和 DNS AAAA 查询默认开启，TUN 自动探测出口接口。脚本保留订阅节点自带的出站设置。普通配置的 TUN 路由排除列表仅包含 IPv4 网段。
 
 `full=true` 默认启用 `allow-lan`。省略 `bind` 和旧绑定参数时，HTTP/SOCKS 入站复用 `dnslisten` 的 IP，遇到 `0.0.0.0:53` 等泛监听地址时回退到 `127.0.0.1`。面板默认监听 `127.0.0.1`。
 
-`lan=true` 会写入 `dns.listen`，默认值是 `0.0.0.0:53`。如果运行环境已有 `systemd-resolved`、dnsmasq、AdGuard Home 或其他 DNS 服务占用 53 端口，可以用 `dnslisten=192.168.50.42:53` 指定具体局域网地址，避免监听所有 IPv4 地址导致端口冲突，同时也让 HTTP/SOCKS 入站默认绑定到同一个内网地址。
+`lan=true&bind=192.168.50.42` 默认写入 `dns.listen: 192.168.50.42:53`。要让 DNS 使用其他地址或端口，可以加上 `dnslisten=IP:端口` 覆盖。两个参数都省略时，DNS 监听 `0.0.0.0:53`。
 
 如果使用 Clash Verge 系客户端，建议把本机专属的入站认证和监听地址放在本地覆写中：
 
@@ -198,7 +198,7 @@ external-controller: 127.0.0.1:9999
 secret: your-panel-secret
 ```
 
-当同时启用 `tun=true` 时，会额外写入 `auto-redirect: true`，并保留 `10.0.0.0/8` 进入 TUN 分流以兼容 ZJU 等内网访问。不会再排除整个 `fd00::/8`，以确保 `fd88:413:626:821::/64` fake-v6 地址能够进入 TUN；仅保留 Tailscale 使用的 `fd7a:115c:a1e0::/48` 例外。
+同时启用 `lan=true` 和 `tun=true` 时，会写入 `auto-redirect: true`，让 `10.0.0.0/8` 进入 TUN 分流以兼容 ZJU 等内网访问。
 
 ## DNS 策略
 
