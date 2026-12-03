@@ -28,7 +28,9 @@ export const FEATURE_FLAG_DEFAULTS = {
 
 function parseRoutingType(value: unknown, defaultValue: RoutingType): RoutingType {
     const parsed = parseTrimmedString(value, defaultValue).toLowerCase();
-    return parsed === "blacklist" || parsed === "whitelist" ? parsed : defaultValue;
+    return parsed === "blacklist" || parsed === "whitelist" || parsed === "full"
+        ? parsed
+        : defaultValue;
 }
 
 function parsePort(value: unknown, defaultValue: number): number {
@@ -125,7 +127,7 @@ export function buildFeatureFlags(args: ScriptArgs): FeatureFlags {
         fakeIPEnabled: parseBool(args.fakeip, FEATURE_FLAG_DEFAULTS.fakeIPEnabled),
         quicEnabled: parseBool(
             args.quic,
-            routingType === "blacklist" || FEATURE_FLAG_DEFAULTS.quicEnabled
+            routingType !== "full" || FEATURE_FLAG_DEFAULTS.quicEnabled
         ),
         regexFilter: parseBool(args.regex, FEATURE_FLAG_DEFAULTS.regexFilter),
         tunEnabled: parseBool(args.tun, FEATURE_FLAG_DEFAULTS.tunEnabled),

@@ -41,7 +41,7 @@ export interface ScriptArgs {
     panelsecret?: string;
 }
 
-export type RoutingType = "blacklist" | "whitelist";
+export type RoutingType = "blacklist" | "whitelist" | "full";
 
 export interface FeatureFlags {
     routingType: RoutingType;

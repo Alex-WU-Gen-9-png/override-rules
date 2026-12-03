@@ -19,23 +19,51 @@ import { buildList, isNotNull } from "./utils";
 
 const PROXY_TEST_URL = "http://cp.cloudflare.com/generate_204";
 
-const WHITELIST_GROUPS = new Set<string>([
+const FULL_TEMPLATE_GROUPS = new Set<string>([
     PROXY_GROUPS.AD_BLOCK,
     PROXY_GROUPS.PRIVACY,
-    PROXY_GROUPS.OVERSEAS_MEDIA,
     PROXY_GROUPS.HK_MEDIA,
     PROXY_GROUPS.TW_MEDIA,
     PROXY_GROUPS.JP_MEDIA,
     PROXY_GROUPS.KR_MEDIA,
-    PROXY_GROUPS.DOMESTIC_SERVICES,
-    PROXY_GROUPS.SOCIAL,
-    PROXY_GROUPS.DEVELOPER,
     PROXY_GROUPS.PRODUCTIVITY,
-    PROXY_GROUPS.DOWNLOAD_STATIC,
-    PROXY_GROUPS.GAME,
-    PROXY_GROUPS.FINANCE,
-    PROXY_GROUPS.ZJU,
 ]);
+
+const BUSINESS_ICONS = {
+    [PROXY_GROUPS.AI_SERVICE]: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png`,
+    [PROXY_GROUPS.OVERSEAS_MEDIA]: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/streaming.png`,
+    [PROXY_GROUPS.DOMESTIC_SERVICES]: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/china.png`,
+    [PROXY_GROUPS.SOCIAL]: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/telegram.png`,
+    [PROXY_GROUPS.DEVELOPER]: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/github.png`,
+    [PROXY_GROUPS.DOWNLOAD_STATIC]: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/static.png`,
+    [PROXY_GROUPS.GAME]: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/game.png`,
+    [PROXY_GROUPS.FINANCE]: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Cryptocurrency_1.png`,
+    [PROXY_GROUPS.ZJU]: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png`,
+};
+
+export function buildBusinessProxyGroups({
+    proxies,
+    domesticProxies,
+    zjuProxies,
+    aiProxies = proxies,
+}: {
+    proxies: string[];
+    domesticProxies: string[];
+    zjuProxies: string[];
+    aiProxies?: string[];
+}): Record<string, ProxyGroup> {
+    const groupCandidates: Record<string, string[]> = {
+        [PROXY_GROUPS.AI_SERVICE]: aiProxies,
+        [PROXY_GROUPS.DOMESTIC_SERVICES]: domesticProxies,
+        [PROXY_GROUPS.ZJU]: zjuProxies,
+    };
+    return Object.fromEntries(
+        Object.entries(BUSINESS_ICONS).map(([name, icon]) => [
+            name,
+            { name, icon, type: "select", proxies: groupCandidates[name] ?? proxies },
+        ])
+    );
+}
 
 /**
  * 为每个地区生成对应的代理组配置。
@@ -209,6 +237,11 @@ export function buildProxyGroups({
         lowCostGroup,
         PROXY_GROUPS.MANUAL
     );
+    const businessGroups = buildBusinessProxyGroups({
+        proxies: proxyGroupProxies,
+        domesticProxies: domesticGroupProxies,
+        zjuProxies: [BUILTIN_DIRECT, PROXY_GROUPS.SELECT, PROXY_GROUPS.MANUAL],
+    });
     const rejectGroupProxies = [BUILTIN_REJECT, BUILTIN_REJECT_DROP, BUILTIN_DIRECT];
     const automaticCandidates = regexFilter
         ? { "include-all": true, proxies: [BUILTIN_REJECT] }
@@ -269,18 +302,8 @@ export function buildProxyGroups({
             type: "select",
             proxies: rejectGroupProxies,
         },
-        {
-            name: PROXY_GROUPS.AI_SERVICE,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/ChatGPT.png`,
-            type: "select",
-            proxies: proxyGroupProxies,
-        },
-        {
-            name: PROXY_GROUPS.OVERSEAS_MEDIA,
-            icon: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/streaming.png`,
-            type: "select",
-            proxies: proxyGroupProxies,
-        },
+        businessGroups[PROXY_GROUPS.AI_SERVICE],
+        businessGroups[PROXY_GROUPS.OVERSEAS_MEDIA],
         {
             name: PROXY_GROUPS.HK_MEDIA,
             icon: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/hk.png`,
@@ -305,54 +328,19 @@ export function buildProxyGroups({
             type: "select",
             proxies: buildRegionalMediaProxies(["韩国", "日本", "新加坡", "美国", "香港", "台湾"]),
         },
-        {
-            name: PROXY_GROUPS.DOMESTIC_SERVICES,
-            icon: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/china.png`,
-            type: "select",
-            proxies: domesticGroupProxies,
-        },
-        {
-            name: PROXY_GROUPS.SOCIAL,
-            icon: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/telegram.png`,
-            type: "select",
-            proxies: proxyGroupProxies,
-        },
-        {
-            name: PROXY_GROUPS.DEVELOPER,
-            icon: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/github.png`,
-            type: "select",
-            proxies: proxyGroupProxies,
-        },
+        businessGroups[PROXY_GROUPS.DOMESTIC_SERVICES],
+        businessGroups[PROXY_GROUPS.SOCIAL],
+        businessGroups[PROXY_GROUPS.DEVELOPER],
         {
             name: PROXY_GROUPS.PRODUCTIVITY,
             icon: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/microsoft.png`,
             type: "select",
             proxies: proxyGroupProxies,
         },
-        {
-            name: PROXY_GROUPS.DOWNLOAD_STATIC,
-            icon: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/static.png`,
-            type: "select",
-            proxies: proxyGroupProxies,
-        },
-        {
-            name: PROXY_GROUPS.GAME,
-            icon: `${CDN_URL}/gh/blackmatrix7/ios_rule_script@master/icon/color/game.png`,
-            type: "select",
-            proxies: proxyGroupProxies,
-        },
-        {
-            name: PROXY_GROUPS.FINANCE,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Cryptocurrency_1.png`,
-            type: "select",
-            proxies: proxyGroupProxies,
-        },
-        {
-            name: PROXY_GROUPS.ZJU,
-            icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Bookpedia.png`,
-            type: "select",
-            proxies: [BUILTIN_DIRECT, PROXY_GROUPS.SELECT, PROXY_GROUPS.MANUAL],
-        },
+        businessGroups[PROXY_GROUPS.DOWNLOAD_STATIC],
+        businessGroups[PROXY_GROUPS.GAME],
+        businessGroups[PROXY_GROUPS.FINANCE],
+        businessGroups[PROXY_GROUPS.ZJU],
         {
             name: PROXY_GROUPS.AUTO,
             icon: `${CDN_URL}/gh/Koolson/Qure@master/IconSet/Color/Auto.png`,
@@ -391,5 +379,5 @@ export function buildProxyGroups({
 
     return groups
         .filter(isNotNull)
-        .filter((group) => routingType === "whitelist" || !WHITELIST_GROUPS.has(group.name));
+        .filter((group) => routingType === "full" || !FULL_TEMPLATE_GROUPS.has(group.name));
 }

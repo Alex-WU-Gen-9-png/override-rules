@@ -3,8 +3,8 @@ Alex-WU-Gen-9-png 的 SubStore 覆写脚本
 https://github.com/Alex-WU-Gen-9-png/override-rules
 
 支持的传入参数：
-- profile=clash-verge: 使用 Clash Verge 动态节点组；type=whitelist 可启用历史 Clash Verge 规则
-- type: 分流模式，`blacklist` 代理海外 AI 和已知受限服务，`whitelist` 使用完整分类分流（默认 blacklist）
+- profile=clash-verge: 使用 Clash Verge 动态节点组，type=full 可启用历史 Clash Verge 规则
+- type: 黑白名单共用业务分流，`blacklist` 兜底直连（默认），`whitelist` 兜底选择代理，`full` 加载原完整模板
 - loadbalance: 启用负载均衡（load-balance，默认 false）
 - countryselect: 国家/地区节点使用手动选择（默认 true；传 false 时在非负载均衡模式下改用 url-test）
 - fallback: 将国家/地区节点组改为故障转移（默认 false；启用后不生成全局「故障转移」组；loadbalance=true 时仍优先使用 load-balance）
@@ -20,7 +20,7 @@ https://github.com/Alex-WU-Gen-9-png/override-rules
 - full: 输出完整配置（适合纯内核启动，默认 false）
 - keepalive: 启用 tcp-keep-alive（默认 false）
 - fakeip: DNS 使用 FakeIP 模式（默认 true；传 false 时为 RedirHost）
-- quic: 允许 QUIC 流量（UDP 443，黑名单默认 true，白名单默认 false）
+- quic: 允许 QUIC 流量（UDP 443，黑白名单默认 true，完整模板默认 false）
 - threshold: 地区节点数量小于该值时不显示分组 (默认 0)
 - regex: 使用正则过滤模式（include-all + filter）写入各地区代理组，而非直接枚举节点名称（默认 false）
 - panelport: MetaXD 面板控制端口（仅 full=true 时生效，默认 9999）
@@ -194,9 +194,7 @@ function main(config: ClashConfig): ClashConfig {
         ...(Object.keys(profile).length > 0 ? { profile } : {}),
         "proxy-groups": proxyGroups,
         "rule-providers":
-            routingType === "blacklist"
-                ? getReferencedRuleProviders(finalRules, dns)
-                : ruleProviders,
+            routingType === "full" ? ruleProviders : getReferencedRuleProviders(finalRules, dns),
         rules: finalRules,
         sniffer: snifferConfig,
         dns,

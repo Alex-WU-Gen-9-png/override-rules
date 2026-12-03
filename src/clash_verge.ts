@@ -2,6 +2,7 @@ import { getIPv6TunExclusions } from "./ipv6_nodes";
 import { CLASH_VERGE_RULES } from "./clash_verge_rules";
 import { BUILTIN_DIRECT, BUILTIN_REJECT, GEOX_URL, PROXY_GROUPS } from "./constants";
 import { buildNameserverPolicy, publicDnsServers, snifferConfig } from "./dns";
+import { buildBusinessProxyGroups } from "./proxy_groups";
 import { buildPrivacyRules, buildRules } from "./rules";
 import { getReferencedRuleProviders } from "./rule_providers";
 import { TUN_DNS_HIJACK } from "./tun";
@@ -67,7 +68,7 @@ function fallbackGroup(name: string, proxies: string[], interval: number): Proxy
     };
 }
 
-function buildGroups(proxies: ProxyNode[], blacklist: boolean): ProxyGroup[] {
+function buildGroups(proxies: ProxyNode[], fullTemplate: boolean): ProxyGroup[] {
     const nodeNames = proxies.map((proxy) => proxy.name).filter(Boolean);
     const nodeSet = new Set(nodeNames);
     const matchingNodes = (pattern: RegExp): string[] =>
@@ -102,8 +103,8 @@ function buildGroups(proxies: ProxyNode[], blacklist: boolean): ProxyGroup[] {
         fallbackGroup("US Fixed IP", usFixedNodes, 120),
         fallbackGroup("TW Fixed IP", twFixedNodes, 120),
         fallbackGroup("JP Fixed IP", jpFixedNodes, 120),
-    ].filter((group) => !blacklist || group.proxies?.[0] !== BUILTIN_DIRECT);
-    const availableNames = new Set(blacklist ? groups.map(({ name }) => name) : GROUP_NAMES);
+    ].filter((group) => fullTemplate || group.proxies?.[0] !== BUILTIN_DIRECT);
+    const availableNames = new Set(fullTemplate ? GROUP_NAMES : groups.map(({ name }) => name));
     const usable = (values: string[]): string[] =>
         unique(values).filter(
             (value) => value === BUILTIN_DIRECT || nodeSet.has(value) || availableNames.has(value)
@@ -132,13 +133,33 @@ function buildGroups(proxies: ProxyNode[], blacklist: boolean): ProxyGroup[] {
             ])
         )
     );
-    if (blacklist) {
+    if (!fullTemplate) {
+        const proxyChoices = [
+            PROXY_GROUPS.SELECT,
+            ...usable([
+                "US Fixed IP",
+                "TW Fixed IP",
+                "JP Fixed IP",
+                "US",
+                "TW",
+                "JP",
+                ...captainNodes,
+            ]),
+        ];
         groups.push(
-            selectGroup(PROXY_GROUPS.AI_SERVICE, [
-                ...usable(["US Fixed IP", "TW Fixed IP", "JP Fixed IP"]),
-                DEFAULT_PROXY,
-                ...usable(["US", "TW", "JP", ...captainNodes]),
-            ])
+            selectGroup(PROXY_GROUPS.SELECT, [DEFAULT_PROXY]),
+            ...Object.values(
+                buildBusinessProxyGroups({
+                    proxies: [...proxyChoices, BUILTIN_DIRECT],
+                    domesticProxies: [BUILTIN_DIRECT, ...proxyChoices],
+                    zjuProxies: [BUILTIN_DIRECT, PROXY_GROUPS.SELECT],
+                    aiProxies: [
+                        ...usable(["US Fixed IP", "TW Fixed IP", "JP Fixed IP"]),
+                        DEFAULT_PROXY,
+                        ...usable(["US", "TW", "JP", ...captainNodes]),
+                    ],
+                })
+            )
         );
         return groups;
     }
@@ -250,15 +271,11 @@ export function buildClashVergeConfig(
         dnsIPv6Enabled,
     }: Pick<FeatureFlags, "routingType" | "quicEnabled" | "ipv6Enabled" | "dnsIPv6Enabled">
 ): ClashConfig {
-    const blacklist = routingType === "blacklist";
+    const fullTemplate = routingType === "full";
     const dns = { ...CLASH_VERGE_DNS, ipv6: dnsIPv6Enabled };
-    const rules = blacklist
-        ? buildRules({
-              routingType,
-              quicEnabled,
-              blacklistProxyTarget: DEFAULT_PROXY,
-          })
-        : [...buildPrivacyRules("OpenAI"), ...CLASH_VERGE_RULES];
+    const rules = fullTemplate
+        ? [...buildPrivacyRules("OpenAI"), ...CLASH_VERGE_RULES]
+        : buildRules({ routingType, quicEnabled });
 
     return {
         ...config,
@@ -280,9 +297,9 @@ export function buildClashVergeConfig(
             "strict-route": true,
             "auto-detect-interface": true,
         },
-        "proxy-groups": buildGroups(config.proxies ?? [], blacklist),
+        "proxy-groups": buildGroups(config.proxies ?? [], fullTemplate),
         "rule-providers": {
-            ...(!blacklist ? config["rule-providers"] : undefined),
+            ...(fullTemplate ? config["rule-providers"] : undefined),
             ...getReferencedRuleProviders(rules, dns),
         },
         sniffer: snifferConfig,

@@ -78,7 +78,7 @@ test("campus DNS and real-address exceptions exclude the broad academic ruleset"
 
 test("domestic DNS uses campus upstreams and overseas AI wins over broad CN matches", () => {
     const campus = ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"];
-    for (const type of ["blacklist", "whitelist"]) {
+    for (const type of ["blacklist", "whitelist", "full"]) {
         for (const profile of ["", "clash-verge"]) {
             const config = generate({ type, profile });
             const policy = config.dns?.["nameserver-policy"];
@@ -101,19 +101,19 @@ test("domestic DNS uses campus upstreams and overseas AI wins over broad CN matc
             assert.equal(policy["+.wechatos.net"], undefined);
             assert.equal(
                 config["rule-providers"]?.Tencent?.type,
-                type === "whitelist" && !profile ? "http" : undefined
+                type === "full" && profile ? undefined : "http"
             );
             assert.equal(config["rule-providers"]?.WeChat?.type, "http");
             assert.deepEqual(
                 config.rules?.filter((rule) => rule.startsWith("RULE-SET,WeChat,")),
-                type === "whitelist" && !profile ? ["RULE-SET,WeChat,国内应用"] : []
+                type === "full" && profile ? [] : ["RULE-SET,WeChat,国内应用"]
             );
         }
     }
 });
 
 test("DNS and WebRTC guards run before business routing for all modes and profiles", () => {
-    for (const type of ["blacklist", "whitelist"]) {
+    for (const type of ["blacklist", "whitelist", "full"]) {
         for (const profile of ["", "clash-verge"]) {
             const config = generate({ type, profile });
             const rules = config.rules ?? [];
@@ -123,7 +123,7 @@ test("DNS and WebRTC guards run before business routing for all modes and profil
                 "GEOSITE,category-doh,REJECT",
                 "GEOSITE,category-httpdns-cn,REJECT",
             ]);
-            const aiTarget = profile && type === "whitelist" ? "OpenAI" : "AI服务";
+            const aiTarget = profile && type === "full" ? "OpenAI" : "AI服务";
             const dnsTarget = profile ? "Default Proxy" : "选择代理";
             for (const matcher of [
                 "GEOSITE,category-stun",
@@ -209,8 +209,9 @@ test("bind sets both listener hosts and takes precedence over deprecated paramet
 
 test("generated routing uses a single ZJU provider for campus domains and addresses", () => {
     for (const [args, target] of [
-        [{}, "DIRECT"],
-        [{ profile: "clash-verge" }, "DIRECT"],
+        [{}, "ZJU"],
+        [{ profile: "clash-verge" }, "ZJU"],
+        [{ type: "full" }, "ZJU"],
         [{ type: "whitelist" }, "ZJU"],
     ] as const) {
         const config = generate(args);
@@ -223,8 +224,8 @@ test("generated routing uses a single ZJU provider for campus domains and addres
     }
 });
 
-test("whitelist retains business classifications and resolving CN fallback", () => {
-    const rules = generate({ type: "whitelist" }).rules ?? [];
+test("the full template retains its original classifications and resolving CN fallback", () => {
+    const rules = generate({ type: "full" }).rules ?? [];
     assert.deepEqual(rules.slice(-4), [
         "GEOSITE,cn,国内应用",
         "GEOSITE,gfw,选择代理",
@@ -240,35 +241,94 @@ test("whitelist retains business classifications and resolving CN fallback", () 
     }
 });
 
-test("both default profiles apply the same blacklist and load only referenced providers", () => {
+test("type=full loads the complete template independently of full output", () => {
+    assert.equal(buildFeatureFlags({ type: "full" }).routingType, "full");
+    const config = generate({ type: "full" });
+    assert.ok(config["proxy-groups"]?.some(({ name }) => name === "下载与静态资源"));
+    assert.equal(config["rule-providers"]?.StaticResources?.type, "http");
+    assert.ok(config.rules?.includes("RULE-SET,StaticResources,下载与静态资源"));
+    assert.equal(config.rules?.at(-1), "MATCH,选择代理");
+    assert.equal(config["mixed-port"], undefined);
+    assert.equal(generate({ type: "full", full: "true" })["mixed-port"], 7890);
+
+    const clashVerge = generate({ profile: "clash-verge", type: "full" });
+    assert.ok(clashVerge.rules?.includes("DOMAIN-SUFFIX,jsdelivr.net,Default Proxy"));
+    assert.equal(clashVerge.rules?.at(-1), "MATCH,Default Proxy");
+});
+
+test("blacklist and whitelist share nine business groups and differ only in MATCH", () => {
+    const expectedGroups = [
+        "AI服务",
+        "国内应用",
+        "ZJU",
+        "开发服务",
+        "下载与静态资源",
+        "社交通讯",
+        "海外流媒体",
+        "游戏服务",
+        "金融加密",
+    ];
+    const fullOnlyGroups = [
+        "平台与生产力",
+        "广告拦截",
+        "隐私防护",
+        "香港媒体",
+        "台湾媒体",
+        "日本媒体",
+        "韩国媒体",
+    ];
+    const full = generate({ type: "full" });
+    const fullGroups = full["proxy-groups"]?.map(({ name }) => name);
+    for (const name of [...expectedGroups, ...fullOnlyGroups]) {
+        assert.ok(fullGroups?.includes(name), name);
+    }
+    assert.equal(full["rule-providers"]?.AIAdditional, undefined);
+
     const standard = generate({});
-    const clashVerge = generate({ profile: "clash-verge" });
-    const rules = standard.rules ?? [];
-    assert.deepEqual(
-        clashVerge.rules?.map((rule) => rule.replace(/,Default Proxy(?=,|$)/, ",选择代理")),
-        rules
-    );
-    assert.deepEqual(rules.slice(-8), [
-        "GEOSITE,cn,DIRECT",
-        "GEOSITE,gfw,选择代理",
-        "GEOSITE,gfw,REJECT",
-        "GEOSITE,telegram,选择代理",
-        "GEOSITE,telegram,REJECT",
-        "GEOIP,telegram,选择代理,no-resolve",
-        "GEOIP,telegram,REJECT,no-resolve",
-        "MATCH,DIRECT",
-    ]);
-    const overseasAI = rules.indexOf("GEOSITE,category-ai-!cn,AI服务");
-    assert.ok(overseasAI > rules.indexOf("GEOSITE,category-ai-cn,DIRECT"));
-    assert.ok(overseasAI < rules.length - 8);
-    const additionalAI = rules.indexOf("RULE-SET,AIAdditional,AI服务");
-    assert.ok(additionalAI > overseasAI && additionalAI < rules.indexOf("GEOSITE,cn,DIRECT"));
-    assert.equal(rules[additionalAI + 1], "RULE-SET,AIAdditional,REJECT");
-    for (const config of [standard, clashVerge]) {
-        const groups = config["proxy-groups"]?.map(({ name }) => name);
-        assert.ok(groups?.includes("AI服务"));
-        assert.ok(!groups?.includes("下载与静态资源"));
-        assert.deepEqual(config["rule-providers"]?.AIAdditional, {
+    for (const profile of ["", "clash-verge"]) {
+        const blacklist = generate({ profile, type: "blacklist" });
+        const whitelist = generate({ profile, type: "whitelist" });
+        const rules = blacklist.rules ?? [];
+        assert.deepEqual(rules, standard.rules);
+        assert.equal(rules.at(-1), "MATCH,DIRECT");
+        assert.deepEqual(whitelist, {
+            ...blacklist,
+            rules: [...rules.slice(0, -1), "MATCH,选择代理"],
+        });
+
+        const groups = new Map(blacklist["proxy-groups"]?.map((group) => [group.name, group]));
+        for (const name of [...expectedGroups, "选择代理"]) assert.ok(groups.has(name), name);
+        for (const name of fullOnlyGroups) assert.ok(!groups.has(name), name);
+        assert.equal(groups.get("国内应用")?.proxies?.[0], "DIRECT");
+        assert.equal(groups.get("ZJU")?.proxies?.[0], "DIRECT");
+        for (const rule of rules) {
+            const target = rule
+                .replace(/,no-resolve$/, "")
+                .split(",")
+                .at(-1);
+            assert.ok(
+                target && (["DIRECT", "REJECT"].includes(target) || groups.has(target)),
+                rule
+            );
+        }
+
+        const positions = [
+            "GEOSITE,category-ai-cn,国内应用",
+            "GEOSITE,category-ai-!cn,AI服务",
+            "RULE-SET,AIAdditional,AI服务",
+            "RULE-SET,GitHub,开发服务",
+            "RULE-SET,StaticResources,下载与静态资源",
+        ].map((rule) => rules.indexOf(rule));
+        assert.ok(positions.every((position, index) => position > (positions[index - 1] ?? -1)));
+        assert.equal(rules[positions[2] + 1], "RULE-SET,AIAdditional,REJECT");
+        assert.deepEqual(rules.slice(-5), [
+            "GEOSITE,cn,国内应用",
+            "GEOSITE,gfw,选择代理",
+            "GEOSITE,gfw,REJECT",
+            "GEOIP,cn,国内应用",
+            "MATCH,DIRECT",
+        ]);
+        assert.deepEqual(blacklist["rule-providers"]?.AIAdditional, {
             type: "http",
             behavior: "classical",
             format: "text",
@@ -276,25 +336,27 @@ test("both default profiles apply the same blacklist and load only referenced pr
             path: "./ruleset/AIAdditional.list",
             url: "https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules@main/ruleset/AIAdditional.list",
         });
-        for (const provider of Object.keys(config["rule-providers"] ?? {})) {
-            assert.ok(
-                config.rules?.some(
-                    (rule) =>
-                        rule.startsWith(`RULE-SET,${provider},`) ||
-                        rule.includes(`(RULE-SET,${provider})`)
-                ) || config.dns?.["nameserver-policy"]?.[`rule-set:${provider}`]
-            );
+        const providers = new Set(
+            rules.flatMap((rule) =>
+                [...rule.matchAll(/(?:^|\()RULE-SET,([^,)]+)/g)].map(([, name]) => name)
+            )
+        );
+        for (const key of Object.keys(blacklist.dns?.["nameserver-policy"] ?? {})) {
+            if (key.startsWith("rule-set:")) providers.add(key.slice("rule-set:".length));
         }
-        assert.ok(!config.rules?.includes("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT"));
+        assert.deepEqual(
+            Object.keys(blacklist["rule-providers"] ?? {}).sort(),
+            [...providers].sort()
+        );
+        const rejectQuic = "AND,((DST-PORT,443),(NETWORK,UDP)),REJECT";
+        assert.ok(!blacklist.rules?.includes(rejectQuic));
+        assert.ok(
+            generate({ profile, type: "blacklist", quic: "false" }).rules?.includes(rejectQuic)
+        );
+        assert.ok(
+            generate({ profile, type: "whitelist", quic: "false" }).rules?.includes(rejectQuic)
+        );
     }
-    assert.ok(
-        generate({ quic: "false" }).rules?.includes("AND,((DST-PORT,443),(NETWORK,UDP)),REJECT")
-    );
-    assert.equal(generate({ type: "whitelist" })["rule-providers"]?.AIAdditional, undefined);
-    assert.equal(
-        generate({ profile: "clash-verge", type: "whitelist" }).rules?.at(-1),
-        "MATCH,Default Proxy"
-    );
 });
 
 test("automatic groups keep public UDP DNS on proxy nodes even without matching region names", () => {

@@ -3,7 +3,7 @@ import type { DnsConfig, RuleProvider } from "./types";
 
 export const ruleProviders: Record<string, RuleProvider> = Object.fromEntries(
     ruleCatalog
-        .filter(({ stage }) => stage !== "blacklist")
+        .filter(({ stage }) => stage !== "sharedAI")
         .map(({ name, provider }) => [name, provider])
 );
 

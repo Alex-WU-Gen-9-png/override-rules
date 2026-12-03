@@ -50,6 +50,8 @@ const providerDomains: Record<string, string> = {
     StreamUS: "provider-media.fixture.invalid",
     StaticResources: "provider-cdn.fixture.invalid",
     Steam: "steam.fixture.invalid",
+    Docker: "registry-1.docker.io",
+    Stripe: "stripe.com",
 };
 
 // Minimal encoding of the official component/geodata/router/config.proto.
@@ -145,7 +147,7 @@ async function writeGeoFixtures(directory: string, rules: string[]): Promise<voi
 function fixtureProviders(port: number, routingType: RoutingType): Record<string, object> {
     return Object.fromEntries(
         ruleCatalog
-            .filter(({ stage }) => routingType === "blacklist" || stage !== "blacklist")
+            .filter(({ stage }) => routingType !== "full" || stage !== "sharedAI")
             .map(({ name, provider }) => {
                 if (name === "AIAdditional") {
                     return [
@@ -160,6 +162,20 @@ function fixtureProviders(port: number, routingType: RoutingType): Record<string
                             type: "inline",
                             behavior: provider.behavior,
                             payload: ["DOMAIN-SUFFIX,wechat.com", "DOMAIN-SUFFIX,wechatos.net"],
+                        },
+                    ];
+                }
+                if (name === "StaticResources") {
+                    return [
+                        name,
+                        {
+                            type: "inline",
+                            behavior: provider.behavior,
+                            payload: [
+                                providerDomains.StaticResources,
+                                "+.jsdelivr.net",
+                                "+.unpkg.com",
+                            ],
                         },
                     ];
                 }
@@ -421,7 +437,7 @@ test(
         const campusDNS = await startDNSFixture();
         const fixture = await startHTTPFixture();
         try {
-            for (const routingType of ["whitelist", "blacklist"] as RoutingType[]) {
+            for (const routingType of ["blacklist", "whitelist", "full"] as const) {
                 await t.test(
                     `${routingType}: reproduction, SIGHUP, and classification`,
                     async (modeTest) => {
@@ -429,18 +445,13 @@ test(
                             routingType,
                             quicEnabled: false,
                         });
-                        const domesticTarget =
-                            routingType === "whitelist" ? PROXY_GROUPS.DOMESTIC_SERVICES : "DIRECT";
-                        const whitelist = routingType === "whitelist";
+                        const domesticTarget = PROXY_GROUPS.DOMESTIC_SERVICES;
+                        const matchTarget =
+                            routingType === "blacklist" ? "DIRECT" : PROXY_GROUPS.SELECT;
                         const fallback = `GEOIP,cn,${domesticTarget}`;
-                        if (whitelist) assert.equal(fixedRules.at(-2), fallback);
-                        assert.equal(
-                            fixedRules.at(-1),
-                            `MATCH,${routingType === "whitelist" ? PROXY_GROUPS.SELECT : "DIRECT"}`
-                        );
-                        const originalRules = whitelist
-                            ? fixedRules.filter((rule) => rule !== fallback)
-                            : fixedRules;
+                        assert.equal(fixedRules.at(-2), fallback);
+                        assert.equal(fixedRules.at(-1), `MATCH,${matchTarget}`);
+                        const originalRules = fixedRules.filter((rule) => rule !== fallback);
                         const home = path.join(directory, routingType);
                         await mkdir(home);
                         await writeGeoFixtures(home, fixedRules);
@@ -513,7 +524,7 @@ test(
                                 () => /SOCKS proxy listening/.test(logs),
                                 () => logs
                             );
-                            if (!whitelist) {
+                            if (routingType !== "full") {
                                 await waitFor(
                                     () => existsSync(path.join(home, "ruleset/AIAdditional.list")),
                                     () => logs
@@ -649,13 +660,12 @@ test(
                                 );
                                 return observed;
                             }
-                            if (whitelist)
-                                await modeTest.test(
-                                    "negative control: removed fallback reaches MATCH after HTTP sniffing",
-                                    async () => {
-                                        await checkRoute(unlistedCN, "Match", PROXY_GROUPS.SELECT);
-                                    }
-                                );
+                            await modeTest.test(
+                                "negative control: removed fallback reaches MATCH after HTTP sniffing",
+                                async () => {
+                                    await checkRoute(unlistedCN, "Match", matchTarget);
+                                }
+                            );
                             await modeTest.test(
                                 "SIGHUP reloads the same core process from the saved config",
                                 async () => {
@@ -673,11 +683,7 @@ test(
                                     );
                                     assert.equal(child.pid, pid);
                                     assert.equal(child.exitCode, null);
-                                    await checkRoute(
-                                        unlistedCN,
-                                        whitelist ? "GeoIP(cn)" : "Match",
-                                        domesticTarget
-                                    );
+                                    await checkRoute(unlistedCN, "GeoIP(cn)", domesticTarget);
                                 }
                             );
                             const cases = [
@@ -700,16 +706,16 @@ test(
                                     PROXY_GROUPS.AI_SERVICE,
                                 ],
                                 [
-                                    "unlisted CN → mode fallback",
+                                    "unlisted CN uses the domestic IP fallback",
                                     unlistedCN,
-                                    whitelist ? "GeoIP(cn)" : "Match",
+                                    "GeoIP(cn)",
                                     domesticTarget,
                                 ],
                                 [
                                     "unlisted foreign → original MATCH policy",
                                     unlistedForeign,
                                     "Match",
-                                    routingType === "whitelist" ? PROXY_GROUPS.SELECT : "DIRECT",
+                                    matchTarget,
                                 ],
                                 [
                                     "listed domestic → domain fallback",
@@ -726,8 +732,8 @@ test(
                                 [
                                     "media on CN IP follows the mode's policy",
                                     geoDomains.youtube,
-                                    whitelist ? "GeoSite(youtube)" : "GeoSite(cn)",
-                                    whitelist ? PROXY_GROUPS.OVERSEAS_MEDIA : "DIRECT",
+                                    "GeoSite(youtube)",
+                                    PROXY_GROUPS.OVERSEAS_MEDIA,
                                 ],
                                 [
                                     "GFW on CN IP precedes resolving fallback",
@@ -738,60 +744,70 @@ test(
                                 [
                                     "CDN provider on CN IP follows the mode's policy",
                                     providerDomains.StaticResources,
-                                    whitelist ? "RuleSet(StaticResources)" : "GeoSite(cn)",
-                                    whitelist ? PROXY_GROUPS.DOWNLOAD_STATIC : "DIRECT",
+                                    "RuleSet(StaticResources)",
+                                    PROXY_GROUPS.DOWNLOAD_STATIC,
                                 ],
-                                ...(whitelist
+                                [
+                                    "jsDelivr uses the download and static resources group",
+                                    "cdn.jsdelivr.net",
+                                    "RuleSet(StaticResources)",
+                                    PROXY_GROUPS.DOWNLOAD_STATIC,
+                                ],
+                                [
+                                    "AI provider on CN IP retains classification",
+                                    providerDomains.SukkaAI,
+                                    "RuleSet(SukkaAI)",
+                                    PROXY_GROUPS.AI_SERVICE,
+                                ],
+                                [
+                                    "media provider on CN IP retains classification",
+                                    providerDomains.StreamUS,
+                                    "RuleSet(StreamUS)",
+                                    PROXY_GROUPS.OVERSEAS_MEDIA,
+                                ],
+                                [
+                                    "Steam overlapping CN domain and IP retains classification",
+                                    providerDomains.Steam,
+                                    "RuleSet(Steam)",
+                                    PROXY_GROUPS.GAME,
+                                ],
+                                [
+                                    "developer on CN IP retains classification",
+                                    geoDomains.github,
+                                    "GeoSite(github)",
+                                    PROXY_GROUPS.DEVELOPER,
+                                ],
+                                [
+                                    "Docker registry uses the developer group",
+                                    providerDomains.Docker,
+                                    "RuleSet(Docker)",
+                                    PROXY_GROUPS.DEVELOPER,
+                                ],
+                                [
+                                    "Apple Intelligence beats generic CN domain and IP",
+                                    providerDomains.AppleIntelligence,
+                                    "RuleSet(AppleIntelligence)",
+                                    PROXY_GROUPS.AI_SERVICE,
+                                ],
+                                [
+                                    "Telegram domain is covered outside GFW",
+                                    geoDomains.telegram,
+                                    "GeoSite(telegram)",
+                                    PROXY_GROUPS.SOCIAL,
+                                ],
+                                [
+                                    "Stripe belongs to the finance group",
+                                    providerDomains.Stripe,
+                                    "RuleSet(Stripe)",
+                                    PROXY_GROUPS.FINANCE,
+                                ],
+                                ...(routingType !== "full"
                                     ? [
                                           [
-                                              "AI provider on CN IP retains classification",
-                                              providerDomains.SukkaAI,
-                                              "RuleSet(SukkaAI)",
-                                              PROXY_GROUPS.AI_SERVICE,
-                                          ],
-                                          [
-                                              "media provider on CN IP retains classification",
-                                              providerDomains.StreamUS,
-                                              "RuleSet(StreamUS)",
-                                              PROXY_GROUPS.OVERSEAS_MEDIA,
-                                          ],
-                                          [
-                                              "Steam overlapping CN domain and IP retains classification",
-                                              providerDomains.Steam,
-                                              "RuleSet(Steam)",
-                                              PROXY_GROUPS.GAME,
-                                          ],
-                                          [
-                                              "developer on CN IP retains classification",
-                                              geoDomains.github,
-                                              "GeoSite(github)",
-                                              PROXY_GROUPS.DEVELOPER,
-                                          ],
-                                      ]
-                                    : [
-                                          [
-                                              "domestic AI stays direct even with AI and GFW overlaps",
+                                              "domestic AI beats overlapping AI and GFW classifications",
                                               geoDomains["category-ai-cn"],
                                               "GeoSite(category-ai-cn)",
-                                              "DIRECT",
-                                          ],
-                                          [
-                                              "Apple Intelligence beats generic CN domain and IP",
-                                              providerDomains.AppleIntelligence,
-                                              "RuleSet(AppleIntelligence)",
-                                              PROXY_GROUPS.AI_SERVICE,
-                                          ],
-                                          [
-                                              "Telegram domain is covered outside GFW",
-                                              geoDomains.telegram,
-                                              "GeoSite(telegram)",
-                                              PROXY_GROUPS.SELECT,
-                                          ],
-                                          [
-                                              "shared cloud services default to direct",
-                                              "stripe.com",
-                                              "Match",
-                                              "DIRECT",
+                                              domesticTarget,
                                           ],
                                           [
                                               "Copilot shared API follows AI",
@@ -812,12 +828,13 @@ test(
                                               PROXY_GROUPS.AI_SERVICE,
                                           ],
                                           [
-                                              "unrelated Azure Web PubSub stays direct",
+                                              "unrelated Azure Web PubSub uses normal routing",
                                               "other.webpubsub.azure.com",
-                                              "Match",
-                                              "DIRECT",
+                                              "GeoIP(cn)",
+                                              domesticTarget,
                                           ],
-                                      ]),
+                                      ]
+                                    : []),
                             ];
                             for (const [name, domain, rule, target] of cases) {
                                 await modeTest.test(name, async () => {

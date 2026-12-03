@@ -27,10 +27,14 @@ const STEAM_P2P_UDP_RULES = STEAM_P2P_UDP_PORTS.map(
     (port) => `AND,((DST-PORT,${port}),(NETWORK,UDP)),${PROXY_GROUPS.GAME}`
 );
 
-function buildRuleSetRules(stage: RuleStage): string[] {
+function buildRuleSetRules(stage: RuleStage, rejectUnsupportedUdp = false): string[] {
     return ruleCatalog
         .filter((item) => item.stage === stage)
-        .map((item) => `RULE-SET,${item.name},${item.target}`);
+        .flatMap(({ name, target }) =>
+            rejectUnsupportedUdp
+                ? routeBlockedTraffic(`RULE-SET,${name}`, target)
+                : [`RULE-SET,${name},${target}`]
+        );
 }
 
 const LOCAL_DIRECT_RULES = [
@@ -45,7 +49,7 @@ const DOMESTIC_PLATFORM_RULES = [
     `GEOSITE,microsoft@cn,${PROXY_GROUPS.DOMESTIC_SERVICES}`,
 ];
 
-const AI_RULES = [`GEOSITE,category-ai-!cn,${PROXY_GROUPS.AI_SERVICE}`];
+const OVERSEAS_AI_MATCHER = "GEOSITE,category-ai-!cn";
 
 const OVERSEAS_MEDIA_RULES = [
     `GEOSITE,youtube,${PROXY_GROUPS.OVERSEAS_MEDIA}`,
@@ -58,11 +62,11 @@ const TW_MEDIA_RULES = [`GEOSITE,bahamut,${PROXY_GROUPS.TW_MEDIA}`];
 
 const DOMESTIC_SERVICE_RULES = [`GEOSITE,bilibili,${PROXY_GROUPS.DOMESTIC_SERVICES}`];
 
-const SOCIAL_RULES = [
-    `GEOSITE,telegram,${PROXY_GROUPS.SOCIAL}`,
-    `GEOIP,telegram,${PROXY_GROUPS.SOCIAL},no-resolve`,
-    `GEOSITE,twitter,${PROXY_GROUPS.SOCIAL}`,
-];
+const SOCIAL_MATCHERS = [
+    ["GEOSITE,telegram", false],
+    ["GEOIP,telegram", true],
+    ["GEOSITE,twitter", false],
+] as const;
 
 const DEVELOPER_RULES = [`GEOSITE,github,${PROXY_GROUPS.DEVELOPER}`];
 
@@ -78,58 +82,13 @@ const GAME_RULES = [`GEOSITE,xbox,${PROXY_GROUPS.GAME}`];
 
 // 仅在显式分类之后解析未分类域名，补上嗅探/FakeIP 场景中缺失的国内目标 IP。
 // CN 域名兜底也位于业务分类之后；GFW 优先于可解析的 CN IP 兜底。
-const FALLBACK_RULES = [
-    `GEOSITE,cn,${PROXY_GROUPS.DOMESTIC_SERVICES}`,
-    `GEOSITE,gfw,${PROXY_GROUPS.SELECT}`,
-    `GEOIP,cn,${PROXY_GROUPS.DOMESTIC_SERVICES}`,
-    `MATCH,${PROXY_GROUPS.SELECT}`,
-];
-
-const WHITELIST_RULES = [
-    ...LOCAL_DIRECT_RULES,
-    ...buildRuleSetRules("hardDirect"),
-    ...buildRuleSetRules("guard"),
-    ...buildRuleSetRules("ai"),
-    ...AI_RULES,
-    ...buildRuleSetRules("overseasMedia"),
-    ...OVERSEAS_MEDIA_RULES,
-    ...buildRuleSetRules("hkMedia"),
-    ...buildRuleSetRules("twMedia"),
-    ...TW_MEDIA_RULES,
-    ...buildRuleSetRules("jpMedia"),
-    ...buildRuleSetRules("krMedia"),
-    ...DOMESTIC_PLATFORM_RULES,
-    ...buildRuleSetRules("domestic"),
-    ...DOMESTIC_SERVICE_RULES,
-    ...buildRuleSetRules("social"),
-    ...SOCIAL_RULES,
-    ...buildRuleSetRules("developer"),
-    ...DEVELOPER_RULES,
-    ...buildRuleSetRules("productivity"),
-    ...PRODUCTIVITY_RULES,
-    ...buildRuleSetRules("download"),
-    ...DOWNLOAD_RULES,
-    ...buildRuleSetRules("game"),
-    ...GAME_RULES,
-    ...buildRuleSetRules("finance"),
-    ...FALLBACK_RULES,
-];
-
-const BLACKLIST_DIRECT_RULES = [
-    ...LOCAL_DIRECT_RULES,
-    `RULE-SET,ZJU,${BUILTIN_DIRECT}`,
-    `RULE-SET,Lan,${BUILTIN_DIRECT}`,
-];
-
-const BLACKLIST_AI_MATCHERS = [
-    "GEOSITE,category-ai-!cn",
-    "RULE-SET,AppleIntelligence",
-    "RULE-SET,AIAdditional",
-];
+const CN_DOMAIN_RULE = `GEOSITE,cn,${PROXY_GROUPS.DOMESTIC_SERVICES}`;
+const CN_IP_RULE = `GEOIP,cn,${PROXY_GROUPS.DOMESTIC_SERVICES}`;
+const GFW_MATCHER = "GEOSITE,gfw";
 
 function routeBlockedTraffic(matcher: string, target: string, noResolve = false): string[] {
     const suffix = noResolve ? ",no-resolve" : "";
-    // Mihomo 会跳过不支持 UDP 的出站。命中黑名单的包仍需停在本条策略。
+    // Mihomo 会跳过不支持 UDP 的出站，拒绝规则防止流量绕过指定策略。
     return [`${matcher},${target}${suffix}`, `${matcher},${BUILTIN_REJECT}${suffix}`];
 }
 
@@ -140,43 +99,86 @@ export function buildPrivacyRules(aiTarget: string = PROXY_GROUPS.AI_SERVICE): s
     ];
 }
 
+function buildClassifiedRules(fullTemplate: boolean): string[] {
+    const overseasAi = PROXY_GROUPS.AI_SERVICE;
+    const social = PROXY_GROUPS.SOCIAL;
+    return [
+        ...LOCAL_DIRECT_RULES,
+        ...buildRuleSetRules("hardDirect"),
+        ...(fullTemplate
+            ? [
+                  ...buildRuleSetRules("guard"),
+                  ...buildRuleSetRules("ai"),
+                  `${OVERSEAS_AI_MATCHER},${overseasAi}`,
+              ]
+            : [
+                  `GEOSITE,category-ai-cn,${PROXY_GROUPS.DOMESTIC_SERVICES}`,
+                  ...routeBlockedTraffic(OVERSEAS_AI_MATCHER, overseasAi),
+                  ...buildRuleSetRules("sharedAI", true),
+                  ...buildRuleSetRules("ai", true),
+                  ...STEAM_P2P_UDP_RULES,
+              ]),
+        ...buildRuleSetRules("overseasMedia"),
+        ...OVERSEAS_MEDIA_RULES,
+        ...(fullTemplate
+            ? [
+                  ...buildRuleSetRules("hkMedia"),
+                  ...buildRuleSetRules("twMedia"),
+                  ...TW_MEDIA_RULES,
+                  ...buildRuleSetRules("jpMedia"),
+                  ...buildRuleSetRules("krMedia"),
+              ]
+            : []),
+        ...DOMESTIC_PLATFORM_RULES,
+        ...buildRuleSetRules("domestic"),
+        ...DOMESTIC_SERVICE_RULES,
+        ...buildRuleSetRules("social", !fullTemplate),
+        ...SOCIAL_MATCHERS.flatMap(([matcher, noResolve]) =>
+            fullTemplate
+                ? [`${matcher},${social}${noResolve ? ",no-resolve" : ""}`]
+                : routeBlockedTraffic(matcher, social, noResolve)
+        ),
+        ...buildRuleSetRules("developer"),
+        ...DEVELOPER_RULES,
+        ...(fullTemplate ? [...buildRuleSetRules("productivity"), ...PRODUCTIVITY_RULES] : []),
+        ...buildRuleSetRules("download"),
+        ...DOWNLOAD_RULES,
+        ...buildRuleSetRules("game"),
+        ...GAME_RULES,
+        ...buildRuleSetRules("finance"),
+        CN_DOMAIN_RULE,
+        ...(fullTemplate
+            ? [`${GFW_MATCHER},${PROXY_GROUPS.SELECT}`]
+            : routeBlockedTraffic(GFW_MATCHER, PROXY_GROUPS.SELECT)),
+        CN_IP_RULE,
+    ];
+}
+
 /**
  * 构建最终的规则列表。
  *
  * @param {Object} params - 构建参数
- * @param {RoutingType} params.routingType - blacklist 仅代理黑名单，whitelist 使用完整分类分流
+ * @param {RoutingType} params.routingType - 黑白名单共用业务分类，full 使用完整模板
  * @param {boolean} params.quicEnabled - 是否启用 QUIC（如未启用会插入 UDP:443 拦截规则）
- * @param {string} params.blacklistProxyTarget - 黑名单通用代理组
  * @returns {string[]} 规则字符串数组
  */
 export function buildRules({
     routingType,
     quicEnabled,
-    blacklistProxyTarget = PROXY_GROUPS.SELECT,
 }: {
     routingType: RoutingType;
     quicEnabled: boolean;
-    blacklistProxyTarget?: string;
 }): string[] {
     const ruleList: string[] = [...buildPrivacyRules(), NTP_UDP_DIRECT_RULE];
     if (!quicEnabled) {
         ruleList.push(`AND,((DST-PORT,443),(NETWORK,UDP)),${BUILTIN_REJECT}`);
     }
-    if (routingType === "blacklist") {
-        return [
-            ...ruleList,
-            ...BLACKLIST_DIRECT_RULES,
-            `GEOSITE,category-ai-cn,${BUILTIN_DIRECT}`,
-            ...BLACKLIST_AI_MATCHERS.flatMap((matcher) =>
-                routeBlockedTraffic(matcher, PROXY_GROUPS.AI_SERVICE)
-            ),
-            `GEOSITE,cn,${BUILTIN_DIRECT}`,
-            ...routeBlockedTraffic("GEOSITE,gfw", blacklistProxyTarget),
-            ...routeBlockedTraffic("GEOSITE,telegram", blacklistProxyTarget),
-            ...routeBlockedTraffic("GEOIP,telegram", blacklistProxyTarget, true),
-            `MATCH,${BUILTIN_DIRECT}`,
-        ];
-    }
-    ruleList.push(...STEAM_P2P_UDP_RULES);
-    return [...ruleList, ...WHITELIST_RULES];
+    const fullTemplate = routingType === "full";
+    const fallback = routingType === "blacklist" ? BUILTIN_DIRECT : PROXY_GROUPS.SELECT;
+    return [
+        ...ruleList,
+        ...(fullTemplate ? STEAM_P2P_UDP_RULES : []),
+        ...buildClassifiedRules(fullTemplate),
+        `MATCH,${fallback}`,
+    ];
 }
