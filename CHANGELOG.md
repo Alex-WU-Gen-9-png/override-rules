@@ -1,6 +1,22 @@
 # Changelog
 
+## [4.1.1](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.0...src-v4.1.1) (2026-12-03)
+
+
+### Bug Fixes
+
+- 简化 DNS 监听并移除 IPv6 排除项 ([8498370](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/84983704242f312f12d429b7af005c8cb8f19c22))
+
+
+### Documentation
+
+- 更新 DNS 共用监听和 TUN 示例 ([25c1573](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/25c15735a6138e91781409a5e4d85c2055db39f8))
 ## [4.1.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.0.0...src-v4.1.0) (2026-12-03)
+
+
+### Chores
+
+- 发布版本 4.1.0 ([c6ed4a1](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c6ed4a1b23014574ee9b999906e658591d8ecf4a))
 
 
 ### Documentation
