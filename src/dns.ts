@@ -4,7 +4,7 @@ import type { DnsConfig, SnifferConfig } from "./types";
 // 显式指定出站，避免内核的 DNS 请求命中客户端的 53/DoH 拦截规则。
 export const CAMPUS_DNS_SERVERS = ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"] as const;
 const PUBLIC_DNS_SERVERS = ["udp://1.1.1.1", "udp://8.8.8.8"];
-// 学术资源仍按 ZJU 分流，但只有校内域名强制使用校内 DNS 和真实地址。
+// 学术资源仍按 ZJU 分流，但只有校内域名在 ZJU 分类中强制使用校内 DNS。
 const ZJU_CAMPUS_DOMAINS = ["+.zju.edu.cn", "+.zju6.edu.cn"];
 
 export function publicDnsServers(outbound: string): string[] {
@@ -36,52 +36,18 @@ const LOCAL_DOMAIN_FAKE_IP_FILTER = [
     "+.internal",
 ];
 
-const NTP_FAKE_IP_FILTER = [
-    "+.ntp.org",
-    "+.ntp.org.cn",
-    "ntp.aliyun.com",
-    "ntp1.aliyun.com",
-    "ntp2.aliyun.com",
-    "ntp3.aliyun.com",
-    "ntp4.aliyun.com",
-    "ntp5.aliyun.com",
-    "ntp6.aliyun.com",
-    "ntp7.aliyun.com",
-    "ntp.tencent.com",
-    "ntp.ubuntu.com",
-    "ntp.msn.cn",
-    "ntp.msn.com",
-    "ntp.ntsc.ac.cn",
-    "ntp.zju.edu.cn",
-    "time.apple.com",
-    "time.cloudflare.com",
-    "time.google.com",
-    "time.microsoft.com",
-    "time.nist.gov",
-    "time.windows.com",
-    "time1.cloud.tencent.com",
-    "time2.cloud.tencent.com",
-    "time3.cloud.tencent.com",
-    "time4.cloud.tencent.com",
-    "time5.cloud.tencent.com",
-];
-
 /**
  * 基础 fake-ip 过滤域名列表。
  * 这些域名返回真实 DNS 结果，出站仍由路由规则决定。
  */
 const BASE_FAKE_IP_FILTER = [
-    "geosite:cn",
     "geosite:private",
     "geosite:connectivity-check",
-    ...ZJU_CAMPUS_DOMAINS,
     ...LOCAL_DOMAIN_FAKE_IP_FILTER,
-    ...NTP_FAKE_IP_FILTER,
     "Mijia Cloud",
     "dlg.io.mi.com",
     "localhost.ptlogin2.qq.com",
     "+.icloud.com",
-    "+.push.apple.com",
 ];
 
 /**

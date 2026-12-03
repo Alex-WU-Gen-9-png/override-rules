@@ -204,7 +204,9 @@ secret: your-panel-secret
 
 黑名单、白名单和 Clash Verge 预设均启用 DNS 保护。TUN 接管 TCP/UDP 53 并启用严格路由。进入普通分流规则的 53、853 流量和已知的 DoH/HTTPDNS 域名会被拒绝。公网查询通过「选择代理」组以 UDP 发送到 `1.1.1.1:53` 和 `8.8.8.8:53`。Clash Verge 预设使用「Default Proxy」。公网解析依赖该策略组选定的出口支持 UDP。 [Mihomo DNS 文档](https://wiki.metacubex.one/en/config/dns/)
 
-黑白名单、完整模板和 Clash Verge 预设都把校内域名、国内 AI、`geosite:cn` 和 `WeChat` 规则集里的域名交给校内 DNS `10.10.0.21`、`10.10.2.21`。海外 AI 先于通用国内分类匹配，命中后走代理上的公网 DNS。两个浙大校内域名与 `geosite:cn` 加入普通配置的 `fake-ip-filter`，返回真实地址。
+黑白名单、完整模板和 Clash Verge 预设都把校内域名、国内 AI、`geosite:cn` 和 `WeChat` 规则集里的域名交给校内 DNS `10.10.0.21`、`10.10.2.21`。海外 AI 先于通用国内分类匹配，命中后走代理上的公网 DNS。
+
+普通配置的 `fake-ip-filter` 保留私网、本地域名、连接检测和少数设备服务的真实地址例外。校内域名、`geosite:cn` 和 NTP 域名按常规 Fake-IP 规则处理，NTP 的 UDP 123 流量直连。
 
 普通配置的启动解析和代理节点域名也会发送到校内 DNS，Clash Verge 预设使用阿里 DoH 执行这两类查询。校内 DNS 能看到分配给它的查询，客户端到校内解析器之间使用明文 UDP。校内 DNS 在校外不可达时，命中校内策略的查询可能超时。
 

@@ -78,7 +78,7 @@ test("TUN keeps the Tailscale prefix while preserving IPv6 node settings", () =>
     ]);
 });
 
-test("campus DNS and real-address exceptions exclude the broad academic ruleset", () => {
+test("campus DNS policy is independent of the default fake-IP filter", () => {
     const config = generate({});
     const dns = config.dns;
     assert.ok(dns);
@@ -87,10 +87,22 @@ test("campus DNS and real-address exceptions exclude the broad academic ruleset"
             "udp://10.10.0.21#DIRECT",
             "udp://10.10.2.21#DIRECT",
         ]);
-        assert.ok(dns["fake-ip-filter"]?.includes(domain));
     }
     assert.equal(dns["nameserver-policy"]?.["rule-set:ZJU"], undefined);
-    assert.ok(!dns["fake-ip-filter"]?.includes("rule-set:ZJU"));
+    assert.deepEqual(dns["fake-ip-filter"], [
+        "geosite:private",
+        "geosite:connectivity-check",
+        "+.lan",
+        "+.local",
+        "+.localdomain",
+        "+.home",
+        "+.home.arpa",
+        "+.internal",
+        "Mijia Cloud",
+        "dlg.io.mi.com",
+        "localhost.ptlogin2.qq.com",
+        "+.icloud.com",
+    ]);
 });
 
 test("domestic DNS uses campus upstreams and overseas AI wins over broad CN matches", () => {
