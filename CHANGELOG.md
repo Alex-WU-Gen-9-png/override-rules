@@ -1,11 +1,22 @@
 # Changelog
 
+## [4.1.3](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.2...src-v4.1.3) (2026-12-03)
+
+
+### Bug Fixes
+
+- 移除重复的 AgentFn 直连规则 ([fc5ff01](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/fc5ff01afce936eb55551c9c92b29da62e6847eb))
 ## [4.1.2](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.1...src-v4.1.2) (2026-12-03)
 
 
 ### Bug Fixes
 
 - 恢复 Tailscale 的 IPv6 路由排除 ([97ffa16](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/97ffa16e2ed8c2bcf616239b0715bcf5fa2fb9f8))
+
+
+### Chores
+
+- 发布版本 4.1.2 ([a194232](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/a194232d9946f54cd7a741eee952dd7790fb32a5))
 ## [4.1.1](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.0...src-v4.1.1) (2026-12-03)
 
 
