@@ -16,7 +16,6 @@ const DNS_PROTECTION_RULES = [
 ];
 
 const NTP_UDP_DIRECT_RULE = `AND,((DST-PORT,123),(NETWORK,UDP)),${BUILTIN_DIRECT}`;
-const AGENTFN_DIRECT_RULE = `DOMAIN-SUFFIX,agentfn.io-vii.com,${BUILTIN_DIRECT}`;
 
 const STEAM_P2P_UDP_PORTS = [
     4379, 4380, 27014, 27015, 27016, 27017, 27018, 27019, 27020, 27021, 27022, 27023, 27024, 27025,
@@ -40,7 +39,6 @@ function buildRuleSetRules(stage: RuleStage, rejectUnsupportedUdp = false): stri
 const LOCAL_DIRECT_RULES = [
     `GEOSITE,private,${BUILTIN_DIRECT}`,
     `GEOSITE,connectivity-check,${BUILTIN_DIRECT}`,
-    AGENTFN_DIRECT_RULE,
     `GEOIP,private,${BUILTIN_DIRECT},no-resolve`,
 ];
 

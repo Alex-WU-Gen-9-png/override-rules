@@ -144,11 +144,21 @@ async function writeGeoFixtures(directory: string, rules: string[]): Promise<voi
     await writeFile(path.join(directory, "geosite.dat"), Buffer.concat(sites));
 }
 
-function fixtureProviders(port: number, routingType: RoutingType): Record<string, object> {
+function fixtureProviders(
+    port: number,
+    routingType: RoutingType,
+    zjuRules: string[]
+): Record<string, object> {
     return Object.fromEntries(
         ruleCatalog
             .filter(({ stage }) => routingType !== "full" || stage !== "sharedAI")
             .map(({ name, provider }) => {
+                if (name === "ZJU") {
+                    return [
+                        name,
+                        { type: "inline", behavior: provider.behavior, payload: zjuRules },
+                    ];
+                }
                 if (name === "AIAdditional") {
                     return [
                         name,
@@ -431,6 +441,12 @@ test(
         const version = spawnSync(coreBinary, ["-v"], { encoding: "utf8" });
         assert.equal(version.status, 0, version.stderr);
         t.diagnostic(version.stdout.trim());
+        const zjuRules = (
+            await readFile(new URL("../../ruleset/ZJU.list", import.meta.url), "utf8")
+        )
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter((line) => line && !line.startsWith("#"));
         const directory = await mkdtemp(path.join(os.tmpdir(), "mihomo-domestic-routing-"));
         const dns = await startDNSFixture();
         const directDNS = await startDNSFixture(true);
@@ -503,7 +519,7 @@ test(
                             "proxy-groups": Object.values(PROXY_GROUPS)
                                 .filter((name) => name !== "GLOBAL")
                                 .map((name) => ({ name, type: "select", proxies: ["DIRECT"] })),
-                            "rule-providers": fixtureProviders(fixture.port, routingType),
+                            "rule-providers": fixtureProviders(fixture.port, routingType, zjuRules),
                             rules: originalRules,
                         };
                         const configPath = path.join(home, "config.yaml");
@@ -722,6 +738,12 @@ test(
                                     geoDomains.cn,
                                     "GeoSite(cn)",
                                     domesticTarget,
+                                ],
+                                [
+                                    "AgentFn inherits the ZJU parent domain rule",
+                                    "agentfn.io-vii.com",
+                                    "RuleSet(ZJU)",
+                                    PROXY_GROUPS.ZJU,
                                 ],
                                 [
                                     "AI on CN IP retains classification",
