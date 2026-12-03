@@ -10,7 +10,7 @@
 
 - 提供 JS 动态覆写脚本，支持通过 URL hash 传入功能参数。
 - 按订阅节点自动识别国家/地区，只生成实际可用的地区策略组。
-- 默认使用黑名单模式。海外 AI、已知受限服务走代理，其余流量直连。白名单模式提供按业务切换的策略组。
+- 黑白名单共用 9 个业务策略组。默认黑名单兜底直连，白名单兜底走「选择代理」，`type=full` 加载原完整模板。
 - 支持 `load-balance`、`url-test`、手动选择、低倍率节点、链式代理落地节点等代理组模式。
 - 支持完整配置输出、FakeIP/RedirHost、TUN、局域网透明代理辅助配置、默认双栈、QUIC、DNS 泄漏保护及 STUN/TURN 防护。
 - 发布流程自动生成 `convert.js`、`convert.min.js`、`yamls/` 和 `manifest.json`，源码分支不直接提交构建产物。
@@ -50,11 +50,14 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full
 # 指定 HTTP/SOCKS 入站认证
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#full=true&inboundauth=proxy%3Ayour-password
 
-# 黑名单模式（默认）：代理海外 AI 和已知受限服务
+# 黑名单模式（默认），未匹配流量直连
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#type=blacklist
 
-# 恢复完整分类分流
+# 白名单模式，未匹配流量交给「选择代理」
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#type=whitelist
+
+# 恢复完整分类分流
+https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#type=full
 
 # 使用 Clash Verge 动态节点组和默认黑名单
 https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#profile=clash-verge
@@ -86,18 +89,18 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 
 | 参数 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `profile` | 空 | `clash-verge` 按订阅节点名称构建 Clash Verge 风格的代理组，使用同一套默认黑名单。搭配 `type=whitelist` 可载入历史 Clash Verge 规则。 |
-| `type` | `blacklist` | `blacklist` 代理海外 AI 和已知受限服务，其余流量 `DIRECT`。`whitelist` 使用完整分类分流。 |
+| `profile` | 空 | `clash-verge` 按订阅节点名称构建 Clash Verge 风格的代理组，沿用所选黑白名单规则。搭配 `type=full` 可载入历史 Clash Verge 规则。 |
+| `type` | `blacklist` | 黑白名单共用业务规则。`blacklist` 兜底 `DIRECT`，`whitelist` 兜底「选择代理」，`full` 调用原完整模板。 |
 | `loadbalance` | `false` | 国家/地区节点使用 `load-balance`。优先级高于 `countryselect`。 |
 | `countryselect` | `true` | 国家/地区节点使用手动选择；当 `loadbalance=false&countryselect=false` 时改用 `url-test`。 |
 | `fallback` | `false` | 将国家/地区节点组改为 `fallback`，并移除全局「故障转移」组；`loadbalance=true` 时仍优先使用 `load-balance`。 |
 | `landing` | `false` | 启用落地节点和前置代理组，用于链式代理场景。 |
 | `ipv6` | `true` | 控制 Mihomo 的顶层 IPv6 支持，可显式关闭。 |
 | `dnsipv6` | `true` | 独立控制 `dns.ipv6`，决定 DNS 是否返回 AAAA 记录。 |
-| `full` | `false` | 输出完整 Mihomo 配置，适合纯内核启动。 |
+| `full` | `false` | 输出含监听端口与面板设置的独立 Mihomo 配置，适合纯内核启动。可与 `type=full` 组合使用。 |
 | `keepalive` | `false` | 启用 TCP keep-alive。移动设备无明确需求时不建议开启。 |
 | `fakeip` | `true` | DNS 增强模式使用 `fake-ip`；显式传 `false` 时使用 `redir-host`。 |
-| `quic` | 黑名单 `true`，白名单 `false` | 是否允许 UDP 443/QUIC 流量按规则分流。 |
+| `quic` | 黑白名单 `true`，完整模板 `false` | 是否允许 UDP 443/QUIC 流量按规则分流。 |
 | `regex` | `false` | 国家/地区代理组使用 `include-all` + `filter`，由 Mihomo 运行时筛选节点。 |
 | `tun` | `false` | 启用 TUN 模式，自动配置路由、DNS 劫持和接口探测。 |
 | `lan` | `false` | 启用局域网透明代理辅助配置；与 `tun=true` 搭配时会启用 `auto-redirect`。 |
@@ -111,25 +114,22 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 
 `dns_ipv6`、`dns_listen`、`inbound_lan`、`inbound_auth`、`inboundbind`、`inbound_bind`、`panelbind` 和 `panel_bind` 已弃用，旧链接仍可解析。传入 `bind` 时，它优先于旧的入站和面板绑定参数。`ipv6interface`、`ipv6_interface` 和 `webrtc` 已弃用并停用。常用链接可省略默认的 `fakeip=true` 和 `ipv6=true`。
 
-导入后可在 Mihomo WebUI/GUI 为「AI服务」选择出口。白名单模式还提供「国内应用」等可切换的业务策略组。
+导入后可在 Mihomo WebUI/GUI 为「AI服务」「开发服务」「国内应用」等业务策略组选择出口。
 
-## 默认黑名单
+## 黑白名单分流顺序
 
-规则按以下顺序匹配。
+1. DNS 泄漏保护和 STUN/TURN 优先。常见 STUN/TURN 使用「AI服务」，随后处理 NTP 和可选的 QUIC 拦截。
+2. 私网和连接检测直连，浙大和学术资源进入「ZJU」，国内 AI 进入「国内应用」。这两个业务组默认直连。
+3. 海外 AI 进入「AI服务」。`AIAdditional` 补充 Copilot 的 `api.github.com`、ChatGPT 登录等端点，优先于开发和下载分流。[海外 AI 域名集](https://github.com/v2fly/domain-list-community/blob/master/data/category-ai-!cn) · [ChatGPT 网络要求](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps) · [GitHub Copilot 端点](https://docs.github.com/en/copilot/reference/copilot-allowlist-reference)
+4. 依次匹配 Steam P2P 端口、海外流媒体、国内应用、社交通讯、开发服务、下载与静态资源、游戏服务和金融加密。GitHub 和 Docker 有开发分流，jsDelivr 可以匹配静态资源规则集。
+5. 其余国内域名进入「国内应用」，已知受限域名进入「选择代理」。随后解析其余目标，国内 IP 进入「国内应用」。
+6. 未匹配的流量在黑名单走 `MATCH,DIRECT`，在白名单走 `MATCH,选择代理`。
 
-1. 内网、连接检测、浙大和国内 AI 直连。DeepSeek、通义、国内版 Kimi 等按国内 AI 域名集分流。
-2. 海外 AI 进入「AI服务」。覆盖 OpenAI/ChatGPT/Codex、Claude、Gemini、Copilot、Cursor、Perplexity 等常用服务，并补充 Apple Intelligence、ChatGPT 登录和 ChatGPT Voice 的 UDP 3478。Copilot 的 `api.github.com` 和 ChatGPT 使用的部分验证主机与普通服务共享，整台主机按 AI 优先处理。[海外 AI 域名集](https://github.com/v2fly/domain-list-community/blob/master/data/category-ai-!cn) · [ChatGPT 网络要求](https://help.openai.com/en/articles/9247338-network-recommendations-for-chatgpt-errors-on-web-and-apps) · [GitHub Copilot 端点](https://docs.github.com/en/copilot/reference/copilot-allowlist-reference)
-3. 其余已知国内域名直连。海外 AI 先于国内通用域名集和受限域名集匹配。
-4. `GEOSITE,gfw` 以及 Telegram 域名和 IP 进入通用代理组。CDN、下载和流媒体按具体域名匹配。
-5. 剩余流量经 `MATCH,DIRECT` 使用系统路由。IPv6 可用时可直接使用原生 IPv6。
-
-黑名单按目标分类，每次连接的速度或可达性由实际网络决定。代理出口不支持 UDP 时，已命中代理规则的 UDP 会被拒绝，客户端可按协议能力回落到 TCP。
-
-海外 AI 的补充端点集中在 `ruleset/AIAdditional.list`。客户端通过 `AIAdditional` 规则集从仓库的 `main` 分支下载，每 24 小时尝试刷新。更新该文件即可更新规则内容。
+载入原完整业务分类可使用 `type=full`。黑白名单通过 HTTP 从仓库的 `main` 分支加载 `ruleset/AIAdditional.list`，每 24 小时尝试刷新。
 
 ## 策略组
 
-默认黑名单提供「AI服务」「选择代理」及其节点选择组。白名单模式还提供下表中的业务策略组。
+黑白名单共用下表的基础和业务策略组。标为「完整模板」的组由 `type=full` 提供。
 
 | 策略组 | 默认候选 | 用途 |
 | :--- | :--- | :--- |
@@ -140,25 +140,21 @@ https://cdn.jsdelivr.net/gh/Alex-WU-Gen-9-png/override-rules/convert.min.js#land
 | `低倍率节点` | 低倍率匹配节点 | 匹配 `0.x`、低倍率、省流、实验性等节点；仅有匹配节点或 `regex=true` 时生成。 |
 | `前置代理` | 非落地节点 | `landing=true` 时生成，作为链式代理前置出口。 |
 | `落地节点` | 落地节点 | `landing=true` 时生成，匹配家宽、商宽、星链、落地等节点。 |
-| `广告拦截` | `REJECT`、`REJECT-DROP`、`DIRECT` | 广告规则。 |
-| `隐私防护` | `REJECT`、`REJECT-DROP`、`DIRECT` | 隐私风险规则，例如 HTTPDNS、输入法回传等。 |
+| `广告拦截` | `REJECT`、`REJECT-DROP`、`DIRECT` | 完整模板中的广告规则。 |
+| `隐私防护` | `REJECT`、`REJECT-DROP`、`DIRECT` | 完整模板中的隐私规则，例如输入法回传。 |
 | `AI服务` | 通用代理候选 | OpenAI、Gemini、Claude、Copilot、Apple Intelligence 等。 |
 | `海外流媒体` | 通用代理候选 | Netflix、YouTube、Disney+、Spotify、TikTok、Twitch 等。 |
-| `香港媒体` / `台湾媒体` / `日本媒体` / `韩国媒体` | 对应地区优先，缺失时回退到邻近地区或通用候选 | 地区流媒体服务。 |
+| `香港媒体` / `台湾媒体` / `日本媒体` / `韩国媒体` | 对应地区优先，缺失时回退到邻近地区或通用候选 | 完整模板中的地区流媒体。 |
 | `国内应用` | `DIRECT` 优先 | 国内应用、国内 CDN、Apple CN、Microsoft CN、Google Play CN 等可切换直连业务。 |
 | `社交通讯` | 通用代理候选 | Telegram、X/Twitter、Facebook、Instagram、Discord、Reddit、Line 等。 |
 | `开发服务` | 通用代理候选 | GitHub、GitLab、Docker、npm、PyPI、JetBrains、Vercel、Cloudflare 等。 |
-| `平台与生产力` | 通用代理候选 | Apple、Microsoft、Google、OneDrive、Google Drive、Dropbox、Notion、Slack、Teams 等。 |
+| `平台与生产力` | 通用代理候选 | 完整模板中的 Apple、Microsoft、Google、OneDrive、Google Drive、Dropbox、Notion、Slack、Teams 等。 |
 | `下载与静态资源` | 通用代理候选 | CDN、对象存储、软件下载、Steam 下载修正、PikPak 等。 |
 | `游戏服务` | 通用代理候选 | Steam、Xbox、PlayStation、Nintendo、Epic、Blizzard、Riot、HoYoverse 等。 |
 | `金融加密` | 通用代理候选 | 加密货币、交易所、PayPal、Stripe 等。 |
 | `ZJU` | `DIRECT` 优先 | ZJU 域名、校园服务和 IP 认证学术资源。 |
 
-私网、LAN、路由器、本地发现和连接检测使用 Mihomo 内置 `DIRECT`。校内域名、校内 IP 和学术资源统一使用 `ZJU.list`，黑名单模式走 `DIRECT`，白名单模式走「ZJU」策略组。
-
-### 白名单的国内 IP 兜底
-
-白名单模式先匹配各业务分类，再匹配 `GEOSITE,cn`、`GEOSITE,gfw` 和可触发 DNS 解析的 `GEOIP,cn`。国内 IP 兜底命中「国内应用」，剩余流量进入「选择代理」。
+私网、LAN、路由器、本地发现和连接检测使用 Mihomo 内置 `DIRECT`。校内域名、校内 IP 和学术资源通过 `ZJU.list` 进入「ZJU」策略组。
 
 ## 链式代理
 
@@ -208,7 +204,7 @@ secret: your-panel-secret
 
 黑名单、白名单和 Clash Verge 预设均启用 DNS 保护。TUN 接管 TCP/UDP 53 并启用严格路由。进入普通分流规则的 53、853 流量和已知的 DoH/HTTPDNS 域名会被拒绝。公网查询通过「选择代理」组以 UDP 发送到 `1.1.1.1:53` 和 `8.8.8.8:53`。Clash Verge 预设使用「Default Proxy」。公网解析依赖该策略组选定的出口支持 UDP。 [Mihomo DNS 文档](https://wiki.metacubex.one/en/config/dns/)
 
-黑白名单和 Clash Verge 预设都把校内域名、国内 AI、`geosite:cn` 和 `WeChat` 规则集里的域名交给校内 DNS `10.10.0.21`、`10.10.2.21`。海外 AI 先于通用国内分类匹配，命中后走代理上的公网 DNS。两个清单重叠时，GFW 域名沿用黑名单的国内域名优先顺序。两个浙大校内域名与 `geosite:cn` 加入普通配置的 `fake-ip-filter`，返回真实地址。
+黑白名单、完整模板和 Clash Verge 预设都把校内域名、国内 AI、`geosite:cn` 和 `WeChat` 规则集里的域名交给校内 DNS `10.10.0.21`、`10.10.2.21`。海外 AI 先于通用国内分类匹配，命中后走代理上的公网 DNS。两个浙大校内域名与 `geosite:cn` 加入普通配置的 `fake-ip-filter`，返回真实地址。
 
 普通配置的启动解析和代理节点域名也会发送到校内 DNS，Clash Verge 预设使用阿里 DoH 执行这两类查询。校内 DNS 能看到分配给它的查询，客户端到校内解析器之间使用明文 UDP。校内 DNS 在校外不可达时，命中校内策略的查询可能超时。
 
@@ -218,7 +214,7 @@ secret: your-panel-secret
 
 ## WebRTC 与 STUN/TURN
 
-两种分流模式在业务规则之前识别常见 STUN/TURN 域名及端口，包括 ChatGPT Voice 使用的 UDP 3478，并将它们交给「AI服务」。Clash Verge 的历史白名单预设使用原有「OpenAI」组。选定出口不支持 UDP 时，请求会被拒绝。手动将 AI 策略组切到 `DIRECT` 会让相关 WebRTC 流量直连。自建中继或任意端口的通话流量取决于规则能否识别目标。[WebRTC IP 地址处理规范](https://www.rfc-editor.org/rfc/rfc8828.html)
+分流在业务规则之前识别常见 STUN/TURN 域名及端口，包括 ChatGPT Voice 使用的 UDP 3478，并将它们交给「AI服务」。Clash Verge 的 `type=full` 预设使用原有「OpenAI」组。选定出口不支持 UDP 时，请求会被拒绝。手动将 AI 策略组切到 `DIRECT` 会让相关 WebRTC 流量直连。自建中继或任意端口的通话流量取决于规则能否识别目标。[WebRTC IP 地址处理规范](https://www.rfc-editor.org/rfc/rfc8828.html)
 
 ## GeoX 资源
 

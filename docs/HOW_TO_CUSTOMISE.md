@@ -21,7 +21,7 @@ npm install
 ```typescript
 // src/args.ts
 const FEATURE_FLAG_DEFAULTS = {
-    routingType: "blacklist", // 也可通过 type=whitelist 恢复完整分类分流
+    routingType: "blacklist", // 也可通过 type=full 加载完整分类模板
     loadBalance: false,
     countrySelect: true,
     landing: false,
@@ -30,7 +30,7 @@ const FEATURE_FLAG_DEFAULTS = {
     fullConfig: false,
     keepAliveEnabled: false,
     fakeIPEnabled: true,
-    quicEnabled: false, // 白名单默认值。黑名单默认允许 QUIC。
+    quicEnabled: false, // 完整模板默认值。黑白名单默认允许 QUIC。
     regexFilter: false,
     tunEnabled: false,
     lanEnabled: false,
@@ -49,7 +49,7 @@ const FEATURE_FLAG_DEFAULTS = {
 
 如果你需要调整生成的代理组（Proxy Groups），或需要添加新的国家/地区节点分组，请编辑 `src/constants.ts` 和 `src/proxy_groups.ts`。
 
-默认黑名单把代理业务分给「AI服务」和通用代理组。白名单还提供「海外流媒体」「国内应用」「开发服务」等策略组。硬直连使用 Mihomo 内置 `DIRECT`。
+黑白名单共用 9 个业务策略组。广告、隐私、地区流媒体和平台与生产力策略组由普通配置的 `type=full` 提供。硬直连使用 Mihomo 内置 `DIRECT`。
 
 **添加新的代理组名称：**
 
@@ -97,7 +97,7 @@ export const countriesMeta: Record<string, CountryMeta> = {
 
 ## 自定义分流规则 (`rule-providers`和`rules`)
 
-默认黑名单在 `src/rules.ts` 中维护。海外 AI 补充端点写入 `ruleset/AIAdditional.list`，每行一条 Mihomo classical 规则。客户端通过 `AIAdditional` provider 从 `main` 分支下载这份文件。首次发布改用 HTTP provider 的配置前，先确认规则文件可下载。其他需要代理的域名可在通用受限规则和 `MATCH,DIRECT` 之间加入精确的 `DOMAIN` 或 `DOMAIN-SUFFIX` 匹配，并用 `routeBlockedTraffic` 保留 UDP 处理。
+黑白名单共用 `src/rules.ts` 中的业务分类，由最后的 `MATCH` 决定未匹配流量的出口。海外 AI 补充端点写入 `ruleset/AIAdditional.list`，每行一条 Mihomo classical 规则。客户端通过 `AIAdditional` provider 从 `main` 分支下载这份文件。
 
 若需要添加新的 Rule Provider（例如引入其他 GitHub 仓库或第三方链接的规则集），请优先在 `src/rule_catalog.ts` 中配置。`src/rule_providers.ts` 会从 catalog 自动生成 provider 表，`src/rules.ts` 会按阶段把 catalog 中的项目组装成 `RULE-SET` 规则。
 
