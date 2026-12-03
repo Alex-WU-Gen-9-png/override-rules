@@ -1,11 +1,22 @@
 # Changelog
 
+## [4.1.2](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.1...src-v4.1.2) (2026-12-03)
+
+
+### Bug Fixes
+
+- 恢复 Tailscale 的 IPv6 路由排除 ([97ffa16](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/97ffa16e2ed8c2bcf616239b0715bcf5fa2fb9f8))
 ## [4.1.1](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.0...src-v4.1.1) (2026-12-03)
 
 
 ### Bug Fixes
 
 - 简化 DNS 监听并移除 IPv6 排除项 ([8498370](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/84983704242f312f12d429b7af005c8cb8f19c22))
+
+
+### Chores
+
+- 发布版本 4.1.1 ([cf9af3a](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/cf9af3aaa8671d28c7ba727ed9f6865382695f00))
 
 
 ### Documentation
