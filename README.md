@@ -181,7 +181,7 @@ proxies:
 
 ## IPv6、TUN 与 LAN
 
-IPv6 和 DNS AAAA 查询默认开启，TUN 自动探测出口接口。脚本保留订阅节点自带的出站设置。普通配置的 TUN 路由排除列表仅包含 IPv4 网段。
+IPv6 和 DNS AAAA 查询默认开启，TUN 自动探测出口接口。脚本保留订阅节点自带的出站设置。普通配置的 TUN 路由排除包含 IPv4 网段和 Tailscale 的 `fd7a:115c:a1e0::/48`，订阅节点的 IPv6 地址由系统路由处理。
 
 `full=true` 默认启用 `allow-lan`。省略 `bind` 和旧绑定参数时，HTTP/SOCKS 入站复用 `dnslisten` 的 IP，遇到 `0.0.0.0:53` 等泛监听地址时回退到 `127.0.0.1`。面板默认监听 `127.0.0.1`。
 

@@ -12,6 +12,7 @@ const DEFAULT_ROUTE_EXCLUDE_ADDRESS = [
     "172.16.0.0/12",
     "100.64.0.0/10",
     "192.168.0.0/16",
+    "fd7a:115c:a1e0::/48",
 ];
 
 const LAN_ROUTE_EXCLUDE_ADDRESS = DEFAULT_ROUTE_EXCLUDE_ADDRESS.filter(

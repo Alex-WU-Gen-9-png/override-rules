@@ -40,7 +40,7 @@ test("IPv6 outbound and DNS switches are independent in both DNS modes", () => {
     assert.equal(buildFeatureFlags({ dnsipv6: "false", dns_ipv6: "true" }).dnsIPv6Enabled, false);
 });
 
-test("IPv6 node settings are preserved without adding IPv6 TUN exclusions", () => {
+test("TUN keeps the Tailscale prefix while preserving IPv6 node settings", () => {
     const proxies = [
         { name: "IPv6 DDNS", server: "edge-v6.example.com", type: "socks5" },
         { name: "US literal", server: "[2001:db8::1]", type: "socks5" },
@@ -57,7 +57,15 @@ test("IPv6 node settings are preserved without adding IPv6 TUN exclusions", () =
         assert.ok(config.tun?.["auto-detect-interface"]);
         assert.deepEqual(
             config.tun?.["route-exclude-address"],
-            profile ? undefined : ["10.0.0.0/8", "172.16.0.0/12", "100.64.0.0/10", "192.168.0.0/16"]
+            profile
+                ? undefined
+                : [
+                      "10.0.0.0/8",
+                      "172.16.0.0/12",
+                      "100.64.0.0/10",
+                      "192.168.0.0/16",
+                      "fd7a:115c:a1e0::/48",
+                  ]
         );
         assert.equal(config.ipv6, true);
         assert.equal(config.dns?.ipv6, true);
@@ -66,6 +74,7 @@ test("IPv6 node settings are preserved without adding IPv6 TUN exclusions", () =
         "172.16.0.0/12",
         "100.64.0.0/10",
         "192.168.0.0/16",
+        "fd7a:115c:a1e0::/48",
     ]);
 });
 
