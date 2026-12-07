@@ -21,7 +21,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { stringify } from "yaml";
 import { PROXY_GROUPS } from "../../src/constants";
-import { buildNameserverPolicy, CAMPUS_DNS_SERVERS, snifferConfig } from "../../src/dns";
+import { buildNameserverPolicy, snifferConfig } from "../../src/dns";
 import { ruleCatalog } from "../../src/rule_catalog";
 import { buildRules } from "../../src/rules";
 import type { RoutingType } from "../../src/types";
@@ -32,6 +32,7 @@ const foreignIP = "127.0.0.2";
 const privateIP = "127.0.0.254";
 const unlistedCN = "unlisted-domestic.fixture.invalid";
 const unlistedForeign = "unlisted-overseas.fixture.invalid";
+const academicDomain = "www.jstor.org";
 const geoDomains: Record<string, string> = {
     cn: "listed-domestic.fixture.invalid",
     "category-ai-cn": "domestic-ai.fixture.invalid",
@@ -128,7 +129,7 @@ async function writeGeoFixtures(directory: string, rules: string[]): Promise<voi
                 : name === "gfw"
                   ? [geoDomains.cn, geoDomains["category-ai-!cn"], geoDomains["category-ai-cn"]]
                   : name === "category-ai-!cn"
-                    ? [geoDomains["category-ai-cn"]]
+                    ? [geoDomains["category-ai-cn"], academicDomain]
                     : [];
         return bytesField(
             1,
@@ -450,7 +451,7 @@ test(
         const directory = await mkdtemp(path.join(os.tmpdir(), "mihomo-domestic-routing-"));
         const dns = await startDNSFixture();
         const directDNS = await startDNSFixture(true);
-        const campusDNS = await startDNSFixture();
+        const systemDNS = await startDNSFixture();
         const fixture = await startHTTPFixture();
         try {
             for (const routingType of ["blacklist", "whitelist", "full"] as const) {
@@ -474,14 +475,10 @@ test(
                         const socksPort = await freeTCPPort();
                         const coreDNSPort = await freeUDPPort();
                         const nameserverPolicy = Object.fromEntries(
-                            Object.entries(buildNameserverPolicy(PROXY_GROUPS.SELECT)).map(
-                                ([selector, servers]) => [
-                                    selector,
-                                    [
-                                        `127.0.0.1:${Array.isArray(servers) && servers.includes(CAMPUS_DNS_SERVERS[0]) ? campusDNS.port : dns.port}`,
-                                    ],
-                                ]
-                            )
+                            Object.entries(buildNameserverPolicy()).map(([selector, servers]) => {
+                                const upstream = servers === "system" ? systemDNS : dns;
+                                return [selector, [`127.0.0.1:${upstream.port}`]];
+                            })
                         );
                         const config = {
                             "socks-port": socksPort,
@@ -547,28 +544,36 @@ test(
                                 );
                             }
                             await modeTest.test(
-                                "domestic queries stay on campus and overseas AI beats CN overlap",
+                                "ZJU, domestic AI, and WeChat use system DNS",
                                 async () => {
-                                    for (const [domain, expected, other] of [
-                                        [geoDomains.cn, campusDNS, dns],
-                                        [geoDomains["category-ai-cn"], campusDNS, dns],
-                                        [geoDomains["category-ai-!cn"], dns, campusDNS],
-                                        [geoDomains.gfw, dns, campusDNS],
-                                        ["wechat.com", campusDNS, dns],
-                                        ["wechatos.net", campusDNS, dns],
-                                        ["service.wechatos.net", campusDNS, dns],
+                                    for (const [domain, expected] of [
+                                        ["dns-fixture.zju.edu.cn", systemDNS],
+                                        ["dns-fixture.zju6.edu.cn", systemDNS],
+                                        ["agentfn.io-vii.com", systemDNS],
+                                        ["cc98.fixture.invalid", systemDNS],
+                                        [academicDomain, systemDNS],
+                                        [geoDomains.cn, dns],
+                                        [geoDomains["category-ai-cn"], systemDNS],
+                                        [geoDomains["category-ai-!cn"], dns],
+                                        [geoDomains.gfw, dns],
+                                        ["wechat.com", systemDNS],
+                                        ["wechatos.net", systemDNS],
+                                        ["service.wechatos.net", systemDNS],
                                     ] as const) {
-                                        const start = expected.queries.length;
-                                        const otherStart = other.queries.length;
+                                        const upstreams = [systemDNS, dns];
+                                        const offsets = upstreams.map(
+                                            ({ queries }) => queries.length
+                                        );
                                         await resolveThroughCore(domain, coreDNSPort);
-                                        assert.ok(
-                                            expected.queries.slice(start).includes(domain),
-                                            domain
-                                        );
-                                        assert.ok(
-                                            !other.queries.slice(otherStart).includes(domain),
-                                            domain
-                                        );
+                                        for (const [index, upstream] of upstreams.entries()) {
+                                            assert.equal(
+                                                upstream.queries
+                                                    .slice(offsets[index])
+                                                    .includes(domain),
+                                                upstream === expected,
+                                                domain
+                                            );
+                                        }
                                     }
                                 }
                             );
@@ -915,7 +920,7 @@ test(
         } finally {
             await new Promise<void>((resolve) => dns.socket.close(resolve));
             await new Promise<void>((resolve) => directDNS.socket.close(resolve));
-            await new Promise<void>((resolve) => campusDNS.socket.close(resolve));
+            await new Promise<void>((resolve) => systemDNS.socket.close(resolve));
             await new Promise<void>((resolve, reject) =>
                 fixture.server.close((error) => (error ? reject(error) : resolve()))
             );

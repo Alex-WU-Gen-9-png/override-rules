@@ -1,6 +1,6 @@
 import { CLASH_VERGE_RULES } from "./clash_verge_rules";
 import { BUILTIN_DIRECT, BUILTIN_REJECT, GEOX_URL, PROXY_GROUPS } from "./constants";
-import { buildNameserverPolicy, publicDnsServers, snifferConfig } from "./dns";
+import { buildNameserverPolicy, PUBLIC_DNS_SERVERS, snifferConfig } from "./dns";
 import { buildBusinessProxyGroups } from "./proxy_groups";
 import { buildPrivacyRules, buildRules } from "./rules";
 import { getReferencedRuleProviders } from "./rule_providers";
@@ -130,7 +130,8 @@ function buildGroups(proxies: ProxyNode[], fullTemplate: boolean): ProxyGroup[] 
                 ...jpXNodes,
                 ...captainNodes,
             ])
-        )
+        ),
+        selectGroup(PROXY_GROUPS.SELECT, [DEFAULT_PROXY])
     );
     if (!fullTemplate) {
         const proxyChoices = [
@@ -146,7 +147,6 @@ function buildGroups(proxies: ProxyNode[], fullTemplate: boolean): ProxyGroup[] 
             ]),
         ];
         groups.push(
-            selectGroup(PROXY_GROUPS.SELECT, [DEFAULT_PROXY]),
             ...Object.values(
                 buildBusinessProxyGroups({
                     proxies: [...proxyChoices, BUILTIN_DIRECT],
@@ -246,7 +246,7 @@ const CLASH_VERGE_DNS: Omit<DnsConfig, "ipv6"> = {
     listen: "0.0.0.0:23453",
     "default-nameserver": ["https://223.5.5.5/dns-query#DIRECT"],
     "proxy-server-nameserver": ["https://223.5.5.5/dns-query#DIRECT"],
-    nameserver: publicDnsServers(DEFAULT_PROXY),
+    nameserver: [...PUBLIC_DNS_SERVERS],
     "fake-ip-filter": [
         "*.lan",
         "*.local",
@@ -258,7 +258,7 @@ const CLASH_VERGE_DNS: Omit<DnsConfig, "ipv6"> = {
         "+.zju.edu",
         "+.yunazju.fun",
     ],
-    "nameserver-policy": buildNameserverPolicy(DEFAULT_PROXY, ["+.zju.edu", "+.yunazju.fun"]),
+    "nameserver-policy": buildNameserverPolicy(),
 };
 
 export function buildClashVergeConfig(

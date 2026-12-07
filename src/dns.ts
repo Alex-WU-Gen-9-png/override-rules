@@ -2,28 +2,18 @@ import { PROXY_GROUPS } from "./constants";
 import type { DnsConfig, SnifferConfig } from "./types";
 
 // 显式指定出站，避免内核的 DNS 请求命中客户端的 53/DoH 拦截规则。
-export const CAMPUS_DNS_SERVERS = ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"] as const;
-const PUBLIC_DNS_SERVERS = ["udp://1.1.1.1", "udp://8.8.8.8"];
-// 学术资源仍按 ZJU 分流，但只有校内域名在 ZJU 分类中强制使用校内 DNS。
-const ZJU_CAMPUS_DOMAINS = ["+.zju.edu.cn", "+.zju6.edu.cn"];
+const CAMPUS_DNS_SERVERS = ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"] as const;
+export const PUBLIC_DNS_SERVERS = [
+    `udp://1.1.1.1#${PROXY_GROUPS.SELECT}`,
+    `udp://8.8.8.8#${PROXY_GROUPS.SELECT}`,
+] as const;
 
-export function publicDnsServers(outbound: string): string[] {
-    return PUBLIC_DNS_SERVERS.map((server) => `${server}#${outbound}`);
-}
-
-export function buildNameserverPolicy(
-    outbound: string,
-    campusAliases: string[] = []
-): NonNullable<DnsConfig["nameserver-policy"]> {
-    const campusDns = [...CAMPUS_DNS_SERVERS];
+export function buildNameserverPolicy(): NonNullable<DnsConfig["nameserver-policy"]> {
     return {
-        ...Object.fromEntries(
-            [...ZJU_CAMPUS_DOMAINS, ...campusAliases].map((domain) => [domain, campusDns])
-        ),
-        "geosite:category-ai-cn": campusDns,
-        "geosite:category-ai-!cn": publicDnsServers(outbound),
-        "geosite:cn": campusDns,
-        "rule-set:WeChat": campusDns,
+        "rule-set:ZJU": "system",
+        "geosite:category-ai-cn": "system",
+        "geosite:category-ai-!cn": [...PUBLIC_DNS_SERVERS],
+        "rule-set:WeChat": "system",
     };
 }
 
@@ -107,8 +97,8 @@ function buildDnsConfig({
         "enhanced-mode": mode,
         "proxy-server-nameserver": [...CAMPUS_DNS_SERVERS],
         "default-nameserver": [...CAMPUS_DNS_SERVERS],
-        nameserver: publicDnsServers(PROXY_GROUPS.SELECT),
-        "nameserver-policy": buildNameserverPolicy(PROXY_GROUPS.SELECT),
+        nameserver: [...PUBLIC_DNS_SERVERS],
+        "nameserver-policy": buildNameserverPolicy(),
     };
 
     if (fakeIpFilter) {

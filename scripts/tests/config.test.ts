@@ -78,17 +78,10 @@ test("TUN keeps the Tailscale prefix while preserving IPv6 node settings", () =>
     ]);
 });
 
-test("campus DNS policy is independent of the default fake-IP filter", () => {
+test("the default fake-IP filter retains only configured exceptions", () => {
     const config = generate({});
     const dns = config.dns;
     assert.ok(dns);
-    for (const domain of ["+.zju.edu.cn", "+.zju6.edu.cn"]) {
-        assert.deepEqual(dns["nameserver-policy"]?.[domain], [
-            "udp://10.10.0.21#DIRECT",
-            "udp://10.10.2.21#DIRECT",
-        ]);
-    }
-    assert.equal(dns["nameserver-policy"]?.["rule-set:ZJU"], undefined);
     assert.deepEqual(dns["fake-ip-filter"], [
         "geosite:private",
         "geosite:connectivity-check",
@@ -105,34 +98,30 @@ test("campus DNS policy is independent of the default fake-IP filter", () => {
     ]);
 });
 
-test("domestic DNS uses campus upstreams and overseas AI wins over broad CN matches", () => {
-    const campus = ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"];
+test("all modes and profiles use the same ordered DNS policy and proxy group", () => {
+    const publicDns = ["udp://1.1.1.1#选择代理", "udp://8.8.8.8#选择代理"];
+    const expectedPolicy = {
+        "rule-set:ZJU": "system",
+        "geosite:category-ai-cn": "system",
+        "geosite:category-ai-!cn": publicDns,
+        "rule-set:WeChat": "system",
+    };
     for (const type of ["blacklist", "whitelist", "full"]) {
         for (const profile of ["", "clash-verge"]) {
             const config = generate({ type, profile });
             const policy = config.dns?.["nameserver-policy"];
             assert.ok(policy);
-            for (const selector of [
-                "+.zju.edu.cn",
-                "+.zju6.edu.cn",
-                "rule-set:WeChat",
-                "geosite:category-ai-cn",
-                "geosite:cn",
-            ]) {
-                assert.deepEqual(policy[selector], campus);
-            }
-            assert.deepEqual(policy["geosite:category-ai-!cn"], config.dns?.nameserver);
-            assert.deepEqual(
-                Object.keys(policy).filter((key) => key.startsWith("geosite:")),
-                ["geosite:category-ai-cn", "geosite:category-ai-!cn", "geosite:cn"]
-            );
-            assert.equal(policy["rule-set:Tencent"], undefined);
-            assert.equal(policy["+.wechatos.net"], undefined);
+            assert.deepEqual(Object.entries(policy), Object.entries(expectedPolicy));
+            assert.deepEqual(config.dns?.nameserver, publicDns);
+            const dnsGroup = config["proxy-groups"]?.find(({ name }) => name === "选择代理");
+            assert.ok(dnsGroup);
+            if (profile) assert.deepEqual(dnsGroup.proxies, ["Default Proxy"]);
             assert.equal(
                 config["rule-providers"]?.Tencent?.type,
                 type === "full" && profile ? undefined : "http"
             );
             assert.equal(config["rule-providers"]?.WeChat?.type, "http");
+            assert.equal(config["rule-providers"]?.ZJU?.behavior, "classical");
             assert.deepEqual(
                 config.rules?.filter((rule) => rule.startsWith("RULE-SET,WeChat,")),
                 type === "full" && profile ? [] : ["RULE-SET,WeChat,国内应用"]
@@ -153,7 +142,6 @@ test("DNS and WebRTC guards run before business routing for all modes and profil
                 "GEOSITE,category-httpdns-cn,REJECT",
             ]);
             const aiTarget = profile && type === "full" ? "OpenAI" : "AI服务";
-            const dnsTarget = profile ? "Default Proxy" : "选择代理";
             for (const matcher of [
                 "GEOSITE,category-stun",
                 "DST-PORT,3478-3481/5349-5350/19302-19309",
@@ -168,10 +156,6 @@ test("DNS and WebRTC guards run before business routing for all modes and profil
             assert.equal(config["rule-providers"]?.ChatGPTVoice, undefined);
             assert.deepEqual(config.tun?.["dns-hijack"], ["any:53", "tcp://any:53"]);
             assert.equal(config.tun?.["strict-route"], true);
-            assert.deepEqual(config.dns?.nameserver, [
-                `udp://1.1.1.1#${dnsTarget}`,
-                `udp://8.8.8.8#${dnsTarget}`,
-            ]);
             const bootstrap = profile
                 ? ["https://223.5.5.5/dns-query#DIRECT"]
                 : ["udp://10.10.0.21#DIRECT", "udp://10.10.2.21#DIRECT"];
