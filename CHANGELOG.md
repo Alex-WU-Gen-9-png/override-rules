@@ -1,260 +1,276 @@
 # Changelog
 
+## [4.1.5](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.4...src-v4.1.5) (2026-12-07)
+
+
+### Bug Fixes
+
+- 统一各配置模板的 DNS 分流 ([66a57d4](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/66a57d4175942ef46ef6ed08a228338cc3066ed9))
+
+
+### Documentation
+
+- 同步统一 DNS 分流说明 ([4e7c8c2](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/4e7c8c2cc05d11cf118a133d205814252277d529))
 ## [4.1.4](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.3...src-v4.1.4) (2026-12-03)
 
 
 ### Bug Fixes
 
-- 精简默认 Fake-IP 例外 ([edfdf57](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/edfdf5730272b9e2ce6a7cb17fdd9f65f431cfcb))
+- 精简默认 Fake-IP 例外 ([d085924](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d08592475717f173dc821348ad6daa76628a5d6e))
+
+
+### Chores
+
+- 发布版本 4.1.4 ([8705c85](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/8705c858e02257c4aa04292b8b4119e19f0d07c4))
 ## [4.1.3](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.2...src-v4.1.3) (2026-12-03)
 
 
 ### Bug Fixes
 
-- 移除重复的 AgentFn 直连规则 ([fc5ff01](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/fc5ff01afce936eb55551c9c92b29da62e6847eb))
+- 移除重复的 AgentFn 直连规则 ([a52fcd9](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/a52fcd9b8ba17dd83ff08ed9b391199ae4886066))
 
 
 ### Chores
 
-- 发布版本 4.1.3 ([fee0ddb](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/fee0ddbbe5b20f0ae2b3b4c10e029d85cd916fce))
+- 发布版本 4.1.3 ([54bb6ec](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/54bb6ec151df6e24491a1cdca5e1434e7d9e0f03))
 ## [4.1.2](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.1...src-v4.1.2) (2026-12-03)
 
 
 ### Bug Fixes
 
-- 恢复 Tailscale 的 IPv6 路由排除 ([97ffa16](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/97ffa16e2ed8c2bcf616239b0715bcf5fa2fb9f8))
+- 恢复 Tailscale 的 IPv6 路由排除 ([4a63bb9](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/4a63bb9a4eec53be75a971debb596771e235cebd))
 
 
 ### Chores
 
-- 发布版本 4.1.2 ([a194232](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/a194232d9946f54cd7a741eee952dd7790fb32a5))
+- 发布版本 4.1.2 ([cabb2b8](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/cabb2b89bace86c725d0cf17d18becd6fdb8ea72))
 ## [4.1.1](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.1.0...src-v4.1.1) (2026-12-03)
 
 
 ### Bug Fixes
 
-- 简化 DNS 监听并移除 IPv6 排除项 ([8498370](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/84983704242f312f12d429b7af005c8cb8f19c22))
+- 简化 DNS 监听并移除 IPv6 排除项 ([f65b2b9](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/f65b2b9fddbb784be3365a9fb98c6ea6beea1bd4))
 
 
 ### Chores
 
-- 发布版本 4.1.1 ([cf9af3a](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/cf9af3aaa8671d28c7ba727ed9f6865382695f00))
+- 发布版本 4.1.1 ([225da28](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/225da281ad89ac1319122be121f6cd805471611c))
 
 
 ### Documentation
 
-- 更新 DNS 共用监听和 TUN 示例 ([25c1573](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/25c15735a6138e91781409a5e4d85c2055db39f8))
+- 更新 DNS 共用监听和 TUN 示例 ([48a4a7f](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/48a4a7fb24803ffca021a36593e535e3a2b9c610))
 ## [4.1.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v4.0.0...src-v4.1.0) (2026-12-03)
 
 
 ### Chores
 
-- 发布版本 4.1.0 ([c6ed4a1](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c6ed4a1b23014574ee9b999906e658591d8ecf4a))
+- 发布版本 4.1.0 ([94c9a70](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/94c9a7079e69e28702440523250d1351093bcd06))
 
 
 ### Documentation
 
-- 说明三种分流模式与参数迁移 ([f3339fe](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/f3339fe606e8f2d6cf3d3c4269f4a56762195fdf))
+- 说明三种分流模式与参数迁移 ([7c8b0b2](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/7c8b0b2d1807f7452aec9e46b4c13ecf42e386a5))
 
 
 ### Features
 
-- 统一黑白名单业务分流 ([5e0c477](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5e0c4779e211c83ab8e47fd73cc0d4a4bca47a3d))
+- 统一黑白名单业务分流 ([14b5d97](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/14b5d973312c323411fbf83963642de5319557b7))
 ## [4.0.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.1.2...src-v4.0.0) (2026-12-02)
 
 
 ### Bug Fixes
 
-- 将 STUN 和 TURN 分流至 AI 策略 ([6e404cd](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/6e404cd1d85af056b8ac4247574bd660e651a7f8))
-- 补齐 DNS 分流和泄漏保护 ([c5534df](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c5534df768230589e8b8f6e88b541a7798106fec))
+- 将 STUN 和 TURN 分流至 AI 策略 ([2d6a676](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/2d6a676fdcde2abf98c978a4dda8e5ffac0c1aad))
+- 补齐 DNS 分流和泄漏保护 ([29ed63e](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/29ed63e786568d5f67efc30589c0dca24f546ef7))
 
 
 ### Chores
 
-- 发布版本 4.0.0 ([1d67f33](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/1d67f336646e86709e985eb04143d70434989e69))
+- 发布版本 4.0.0 ([9a2bd0d](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/9a2bd0ddd07c558a1cbda7e8a85254589b6e682b))
 
 
 ### Documentation
 
-- 更新黑名单与双栈配置说明 ([3909ae7](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/3909ae7b24f6a1cbfaf8a80d8cefcd7287314fa6))
+- 更新黑名单与双栈配置说明 ([c61070c](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c61070c1c566145e9c3aac744d69b41fa9cc97ed))
 
 
 ### Features
 
-- 统一入站和控制面板的绑定参数 ([9beaa4a](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/9beaa4a07f59d88393251f49738c51b0870c18af))
-- 简化默认黑名单并启用双栈 ([65a75ac](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/65a75ac9a194a07aea0ef040bff6a9ad1fbf4bcc))
-- 补充浙大规则基础设施域名 ([5ec200f](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5ec200fc90a61a2f952d3e1602b314fa76f2c3af))
-- 添加自维护的 AI 补充分流规则 ([5c88198](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5c8819897b6665cd3bb95f34952fc5a972278b7e))
-- 增加动态 Clash Verge 复写与黑名单分流 ([e3324fc](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/e3324fcbc077b3cb1f8f0cbb6bfd5089563e51da))
+- 统一入站和控制面板的绑定参数 ([81da579](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/81da57947dc5ada5963013458ae8e15074f21afc))
+- 简化默认黑名单并启用双栈 ([81b5bc3](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/81b5bc33f9badf3d0e3c1eca6cb814d0b8c99e43))
+- 补充浙大规则基础设施域名 ([5a65eab](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5a65eabbe7529934d082221fd554508d8960a8ae))
+- 添加自维护的 AI 补充分流规则 ([e2daca9](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/e2daca9750c5e507716485d2d81a7a7e78fac5d0))
+- 增加动态 Clash Verge 复写与黑名单分流 ([eb9fbf1](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/eb9fbf120174beca8ca3087caa5e0b2cebd54f17))
 ## [3.1.2](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.1.1...src-v3.1.2) (2026-08-03)
 
 
 ### Bug Fixes
 
-- 移除 full 配置路由标记 ([9ced5bb](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/9ced5bb67e1d6e09338fc2e38a4af8cd01d59c91))
+- 移除 full 配置路由标记 ([d3bec36](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d3bec3621991ed5c97b2bc43f3479b0e83d55aa5))
 
 
 ### Chores
 
-- 发布版本 3.1.2 ([b008084](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/b0080844ac8e950047486a9d5357bb1fcb910041))
+- 发布版本 3.1.2 ([d099864](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d0998649d8abb0b86973d7d110ebde0cc8dac831))
 ## [3.1.1](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.1.0...src-v3.1.1) (2026-07-19)
 
 
 ### Bug Fixes
 
-- 修复国内 DNS 与 fake-ip 透明代理 ([52a493a](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/52a493a449a8e34cdd031dc01be68e513cb00c80))
+- 修复国内 DNS 与 fake-ip 透明代理 ([04ee5e8](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/04ee5e881d2f12a2fd3011218fef0c8d637003d8))
 
 
 ### Chores
 
-- 发布版本 3.1.1 ([cade10e](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/cade10ec54ba46940fcd919815f742119d549025))
+- 发布版本 3.1.1 ([0b335b7](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/0b335b7d553632fda2bf58ff940bf41ea7ec2b5a))
 ## [3.1.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.0.5...src-v3.1.0) (2026-07-16)
 
 
 ### Chores
 
-- 发布版本 3.1.0 ([00d48ee](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/00d48eed01f58da0351cd6065e3c1589eb9c8526))
+- 发布版本 3.1.0 ([4f6123f](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/4f6123fa2b2b9e7ffbe15d248d383b2e0949cb71))
 
 
 ### Documentation
 
-- 统一项目维护者与说明文档 ([3f488f0](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/3f488f050ef4a7be3522a0aabc90cfff2ab09b95))
+- 统一项目维护者与说明文档 ([d89e0f7](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d89e0f73ceb57e1018ed8f0774ed10d954b92c5a))
 
 
 ### Features
 
-- 优化局域网 DNS 策略 ([e0fcd72](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/e0fcd72cd27c3d3ce6a3a43cd093f74da2b14695))
+- 优化局域网 DNS 策略 ([ee4ed62](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/ee4ed62bbb09cfe096e36eb30294441c9671ad17))
 ## [3.0.5](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.0.4...src-v3.0.5) (2026-06-06)
 
 
 ### Bug Fixes
 
-- Persist fake-ip mappings ([b166b1c](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/b166b1cd2a4100db27d044ee6fac94590cadcfbd))
+- Persist fake-ip mappings ([02984d1](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/02984d1f01d57414f9d8b848ac16fe4ae5de0d32))
 ## [3.0.4](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.0.3...src-v3.0.4) (2026-06-06)
 
 
 ### Bug Fixes
 
-- Handle ntp on lan tun gateways ([f6b2835](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/f6b28351ffc1d9f71af73bf0a6cc13d7fe8a67d6))
+- Handle ntp on lan tun gateways ([8d91452](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/8d9145287983959cc32510609d8ff0699cf4980a))
 ## [3.0.3](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.0.2...src-v3.0.3) (2026-06-01)
 
 
 ### Bug Fixes
 
-- Split client and lan fake-ip filters ([77ec622](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/77ec6227b5d559ccbdb233ef719811c17efefb61))
-- Allow cn domains to use fake-ip routing ([f9bf5af](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/f9bf5af3ecbc37a6e07ac09ae7706ed8767de875))
-- Route zju domains through fake-ip ([7951636](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/79516365811d19c2c50da754fd5b57d407431a55))
-- Update zju ruleset routing ([844c049](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/844c04902b8984ea2a6b7048694497ce6cc02e59))
+- Split client and lan fake-ip filters ([2568a06](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/2568a06890017d15c807c9530a5a8d1b36209f5b))
+- Allow cn domains to use fake-ip routing ([ffa68f0](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/ffa68f085d29246779429fd9daa8d04546766809))
+- Route zju domains through fake-ip ([ada391a](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/ada391afde10cb1f29b480fd4a99a5747c17ddd6))
+- Update zju ruleset routing ([4f69f60](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/4f69f609d648553efa230306e0033d868399c4f9))
 ## [3.0.2](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.0.1...src-v3.0.2) (2026-05-29)
 
 
 ### Bug Fixes
 
-- Regionalize media routing groups ([d267d47](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d267d47966bc633bca3a9c183f64bc57f57544fc))
+- Regionalize media routing groups ([b307fcc](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/b307fccded8df1bd399e6774b7c2766ed0b3fbe1))
 ## [3.0.1](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v3.0.0...src-v3.0.1) (2026-05-29)
 
 
 ### Bug Fixes
 
-- Remove hardcoded aliyun and ssh routing ([961a85b](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/961a85b994e40e19b254d1aa1e59c31d1b259bec))
+- Remove hardcoded aliyun and ssh routing ([87b1db9](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/87b1db92bf6b35460f5677207612307e3c980dec))
 ## [3.0.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.4.5...src-v3.0.0) (2026-05-29)
 
 
 ### Refactoring
 
-- Refactor rules for gui-controlled routing ([b732347](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/b73234711202f83cf925ad2433e8629606613b31))
+- Refactor rules for gui-controlled routing ([9317c92](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/9317c929f533e36f149f4616716cb66813fdd13b))
 ## [2.4.5](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.4.4...src-v2.4.5) (2026-05-28)
 
 
 ### Bug Fixes
 
-- Keep DDNS hosts out of tun exclude prefixes ([47edd72](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/47edd721a580da824670181a553c40e9ebca6cb5))
+- Keep DDNS hosts out of tun exclude prefixes ([faada81](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/faada8193d4598a30d9f08c1ca5d06ecf4e3eb5c))
 ## [2.4.4](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.4.3...src-v2.4.4) (2026-05-28)
 
 
 ### Bug Fixes
 
-- Prefer cn routing before static cdn rules ([9900cdb](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/9900cdb6946057866c4df1199bc429b988117559))
+- Prefer cn routing before static cdn rules ([ed2004b](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/ed2004bce19f135fb1cffcd9aa9bbc11ad75249b))
 ## [2.4.3](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.4.2...src-v2.4.3) (2026-05-28)
 
 
 ### Bug Fixes
 
-- Handle IPv6-only proxy routing ([c35b8a6](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c35b8a6b7c76af06a61dffddd5014f219b592856))
+- Handle IPv6-only proxy routing ([476c013](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/476c013a5010633a7f294671159c70d2cd7aa395))
 ## [2.4.2](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.4.1...src-v2.4.2) (2026-05-27)
 
 
 ### Bug Fixes
 
-- Preserve ZJU LAN transparent proxy routing ([329ab89](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/329ab895bf664d8f491bb374c7456eab0173ed31))
+- Preserve ZJU LAN transparent proxy routing ([1984946](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/19849465761486c1c7294ecb1235d9f8c048f5a0))
 ## [2.4.1](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.4.0...src-v2.4.1) (2026-05-26)
 
 
 ### Features
 
-- Add optional LAN transparent proxy config ([d090ef7](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d090ef76dc6146acd6571f14d265d0899b9e5f07))
+- Add optional LAN transparent proxy config ([5fd7764](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5fd7764cc3ca381049dc5800c46c4f6d132d5bf7))
 ## [2.4.0](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.15...src-v2.4.0) (2026-05-26)
 
 
 ### Features
 
-- Add MetaXD panel options ([b855001](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/b855001235b38d77a009e4056ccc71438bd55fa4))
+- Add MetaXD panel options ([c12f7c6](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c12f7c6039ba87b2f17a2236604cdb9282141e93))
 ## [2.3.15](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.14...src-v2.3.15) (2026-05-26)
 
 
 ### Bug Fixes
 
-- Remove redundant zju system dns policy ([c5b8f9a](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/c5b8f9a7b470e19780e7a3e69a57a57bb258877b))
+- Remove redundant zju system dns policy ([627e337](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/627e33723d103cc3137dbfbe384675fd11b3bf8b))
 ## [2.3.14](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.11...src-v2.3.14) (2026-05-25)
 
 
 ### Bug Fixes
 
-- Enforce strict tun routing for cn direct ([ee945f4](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/ee945f4f09fc647b517622984859007e8cb6890a))
-- Narrow cn direct routing to official domains ([1ee24ee](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/1ee24ee690f8e93cca5765fe8e1bc2723b455545))
-- Avoid cn bootstrap dns leakage ([43cdc5c](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/43cdc5c9909112a431e19789b58fcb632b452fae))
+- Enforce strict tun routing for cn direct ([cb53298](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/cb5329859d05e829b9ab8b1f22eb351fbcc85037))
+- Narrow cn direct routing to official domains ([ebec432](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/ebec432ac5391bac1767d944303d2088df6a6d69))
+- Avoid cn bootstrap dns leakage ([81d6505](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/81d6505ec7b2898ee02e4dfb0df9a2d6c406a1f0))
 ## [2.3.11](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.10...src-v2.3.11) (2026-05-25)
 
 
 ### Bug Fixes
 
-- Route upstream dns through rules ([7da352e](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/7da352e7a755a9e810088d7fed3ecac753744a7b))
+- Route upstream dns through rules ([51fd065](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/51fd065225551850ff987b6178580b6135c29f0d))
 ## [2.3.10](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.9...src-v2.3.10) (2026-05-25)
 
 
 ### Features
 
-- Improve cn routing and dns tun defaults ([11a469c](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/11a469c3f01f9ca37236092c6867997369fcc722))
+- Improve cn routing and dns tun defaults ([9c8a679](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/9c8a6797177fb8498c61383b4eaee5ebe08a2ba8))
 ## [2.3.9](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.8...src-v2.3.9) (2026-05-17)
 
 
 ### Bug Fixes
 
-- 更改了国家匹配优先级 ([4834e13](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/4834e13ea76f45a6367ee03a16cc35fcf7c1efa5))
+- 更改了国家匹配优先级 ([5789e59](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5789e598197709a19e20446efba4a8b1cd03d104))
 
 
 ### Features
 
-- 修改了国家策略组的默认行为 增加了 countryselect 字段 并且更改了测速地址为CF ([51e3c67](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/51e3c6740dc93975bd30c58aed93831f2db88d4c))
+- 修改了国家策略组的默认行为 增加了 countryselect 字段 并且更改了测速地址为CF ([03b66e1](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/03b66e1ac102bf280ca54e0ad8d641ebd1d1444c))
 ## [2.3.8](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.7...src-v2.3.8) (2026-05-17)
 
 
 ### Bug Fixes
 
-- Load ZJU rules from fork ([90046c8](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/90046c8ed18644ed301e24582ca8b420c9b63172))
+- Load ZJU rules from fork ([6ecbc9c](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/6ecbc9ce033aa9738cac0c75d7a1e3f09f3ec0f9))
 ## [2.3.7](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.6...src-v2.3.7) (2026-05-17)
 
 
 ### Bug Fixes
 
-- Make ZJU group direct only ([0471455](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/047145580d003afb9ad2b7f76ea07f01b03882a1))
+- Make ZJU group direct only ([51294a8](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/51294a8bf4cf2aea857e7491789946bfa71cd36e))
 ## [2.3.6](https://github.com/Alex-WU-Gen-9-png/override-rules/compare/src-v2.3.5...src-v2.3.6) (2026-05-17)
 
 
 ### Bug Fixes
 
-- Update DNS and prioritize ZJU rules ([7c2600c](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/7c2600c12390a5be7942d68e2b38ddba7e3db311))
-- Update changelog links for fork ([858bd61](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/858bd619474be47c89e1cffa2e5b1241c37dd9c3))
+- Update DNS and prioritize ZJU rules ([5038ab5](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/5038ab525df38d91e9bf5c987134ad72fb934cae))
+- Update changelog links for fork ([d6776c3](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d6776c3ff7c947625a82ffa229118b564fd067ba))
 ## [2.3.5](https://github.com/Alex-WU-Gen-9-png/override-rules/tree/src-v2.3.5) (2026-05-17)
 
 
@@ -570,7 +586,7 @@ fix: 修正 GooglePlayFix.list 中的域名后缀格式 ([718cf8f](https://githu
 
 ### Features
 
-- Modify Steam Rule and add ZJU routing group ([b10b955](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/b10b955a026cba9bc38a6d59636528a2d2d44876))
+- Modify Steam Rule and add ZJU routing group ([d219f7e](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d219f7e5b85784188a00ff246011f848ef899197))
 - Add GitHub proxy group and optimise rules ([d7ae690](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/d7ae6905cf2467ef0cd840b4e36d99c4d2c731c9))
 - Optimise rules and add xbox proxy group ([4869ce9](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/4869ce97cf6bd3a536ea88e95e43ea63abcf5808))
 - Optimise `countriesMeta` ([0b999b4](https://github.com/Alex-WU-Gen-9-png/override-rules/commit/0b999b43d1790713acd6fc722533199ab93219e1))
