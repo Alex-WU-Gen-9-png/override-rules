@@ -202,15 +202,13 @@ secret: your-panel-secret
 
 ## DNS 策略
 
-黑名单、白名单和 Clash Verge 预设均启用 DNS 保护。TUN 接管 TCP/UDP 53 并启用严格路由。进入普通分流规则的 53、853 流量和已知的 DoH/HTTPDNS 域名会被拒绝。公网查询通过「选择代理」组以 UDP 发送到 `1.1.1.1:53` 和 `8.8.8.8:53`。Clash Verge 预设使用「Default Proxy」。公网解析依赖该策略组选定的出口支持 UDP。 [Mihomo DNS 文档](https://wiki.metacubex.one/en/config/dns/)
+黑名单、白名单和 Clash Verge 预设均启用 DNS 保护。TUN 接管 TCP/UDP 53 并启用严格路由。进入普通分流规则的 53、853 流量和已知的 DoH/HTTPDNS 域名会被拒绝。公网查询通过「选择代理」组以 UDP 发送到 `1.1.1.1:53` 和 `8.8.8.8:53`。Clash Verge 预设中的「选择代理」使用「Default Proxy」选定的出口。公网解析依赖该出口支持 UDP。 [Mihomo DNS 文档](https://wiki.metacubex.one/en/config/dns/)
 
-黑白名单、完整模板和 Clash Verge 预设都把校内域名、国内 AI、`geosite:cn` 和 `WeChat` 规则集里的域名交给校内 DNS `10.10.0.21`、`10.10.2.21`。海外 AI 先于通用国内分类匹配，命中后走代理上的公网 DNS。
+黑白名单、完整模板和 Clash Verge 预设共用 DNS 分流。优先匹配 `rule-set:ZJU` 中的域名规则，覆盖 `ZJU.list` 中的校内域名和学术资源。ZJU、国内 AI 和 `rule-set:WeChat` 使用 Mihomo 所在设备的 `system` DNS。海外 AI 和未匹配上述策略的域名使用代理上的公网 DNS。
 
 普通配置的 `fake-ip-filter` 保留私网、本地域名、连接检测和少数设备服务的真实地址例外。校内域名、`geosite:cn` 和 NTP 域名按常规 Fake-IP 规则处理，NTP 的 UDP 123 流量直连。
 
-普通配置的启动解析和代理节点域名也会发送到校内 DNS，Clash Verge 预设使用阿里 DoH 执行这两类查询。校内 DNS 能看到分配给它的查询，客户端到校内解析器之间使用明文 UDP。校内 DNS 在校外不可达时，命中校内策略的查询可能超时。
-
-不再将整个 `rule-set:ZJU` 绑定到校内 DNS 或加入 FakeIP 过滤。该规则集包含校外学术资源；它们继续按 ZJU 路由规则分流，DNS 则按其他匹配策略或默认上游处理，若同时属于 `geosite:cn` 仍使用校内 DNS。DNS 范围与 ZJU 出站策略组独立。
+普通配置的启动解析和代理节点域名使用校内 DNS，Clash Verge 预设使用阿里 DoH 执行这两类查询。连接校内 DNS 使用明文 UDP。校内 DNS 不可达时，普通配置的这两类查询可能超时。
 
 `ipv6` 和 `dnsipv6` 分别控制内核 IPv6 和 DNS AAAA 查询。需要保留 IPv6 出站并关闭 AAAA 查询时可使用 `#dnsipv6=false`。
 
